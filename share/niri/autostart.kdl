@@ -10,3 +10,5 @@ spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-unmaximize-bro
 spawn-at-startup "omarchy-powerprofiles-init"
 spawn-sh-at-startup "uwsm-app -- udiskie --automount --no-notify --no-tray"
 spawn-sh-at-startup "sleep 2 && omarchy-hook post-boot"
+// Catch theme changes made while this session wasn't running.
+spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-theme-sync\""

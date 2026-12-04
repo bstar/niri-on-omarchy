@@ -24,9 +24,15 @@ Niri on Omarchy is four layers. Each has one rule about what it may touch.
 - **Bind translator.** Reads Omarchy's Lua binds (`o.bind("SUPER + D", "Apps
   menu", ...)`) and emits niri `binds {}` entries through a mapping table.
   Binds with no niri meaning are skipped and reported.
-- **Theme sync.** An Omarchy `theme-set` hook renders niri colors (focus ring,
-  border, overview backdrop) from the current theme. It validates the result
-  with `niri validate` before installing it.
+- **Theme sync.** `bin/noa-theme-sync` writes `~/.config/niri/theme.kdl` from
+  the current theme's `colors.toml`: the active border from
+  `hyprland_active_border` (a gradient becomes a niri gradient) or `accent`,
+  the inactive border and overview backdrop from `background`. A theme that
+  ships its own `niri.kdl` is used as is. The result must pass
+  `niri validate` before it replaces the old file, and niri reloads it on
+  change. It runs from the `theme-set` hook
+  (`~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy`) and at niri
+  login, for changes made from Hyprland.
 
 ## 3. Compositor backends for the shell (this project)
 

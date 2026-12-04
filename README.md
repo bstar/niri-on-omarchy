@@ -85,3 +85,17 @@ At the login screen, press Tab (or click the name under the password box) to
 switch between "omarchy" and "niri". SDDM remembers the choice for next time.
 `sudo noa-sddm-theme uninstall` puts Omarchy's theme back. Hyprland's files
 are never touched.
+
+### Theme colors
+
+To make niri follow `omarchy theme set`, install the theme hook:
+
+```bash
+printf '#!/bin/sh\nexec "$HOME/.local/share/niri-on-omarchy/bin/noa-theme-sync"\n' \
+  > ~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy
+chmod +x ~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy
+```
+
+It rewrites `~/.config/niri/theme.kdl`, so keep your own color changes in
+`config.kdl` after the `include "theme.kdl"` line. niri login also runs the
+sync, which catches theme changes made from Hyprland.

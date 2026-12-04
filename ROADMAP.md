@@ -22,7 +22,7 @@
 ## 2. Generators
 
 - [ ] Bind translator: Omarchy Lua binds to niri KDL.
-- [ ] Theme sync hook, validated with `niri validate`.
+- [x] Theme sync hook, validated with `niri validate`.
 
 ## 3. Shell
 
