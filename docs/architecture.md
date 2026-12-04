@@ -67,3 +67,12 @@ non-Hyprland support is welcome.
 - For quick iterations, run niri nested as a window inside Hyprland.
 - Before an upstream PR, run Omarchy's `./test/all` and check the change on
   Hyprland.
+
+## Niri backend for bar widgets
+
+Quickshell has no niri module, so `shell/niri/NiriWorkspaces.qml` follows
+`niri msg --json event-stream` and offers `workspaceFor`, `occupied`,
+`active` and `focus`. A widget loads it with a `Loader` that is active only
+when `NIRI_SOCKET` is set, so under Hyprland the file is never read and the
+widget doesn't depend on this project being installed. Slots match named
+workspaces ("1", "2", ...) first, then unnamed ones by position on the output.

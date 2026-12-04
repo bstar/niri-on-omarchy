@@ -27,7 +27,8 @@
 ## 3. Shell
 
 - [ ] Compositor service with Hyprland and niri backends.
-- [ ] Port a workspace widget to it.
+- [x] Port a workspace widget to it (`shell/niri/NiriWorkspaces.qml`, loaded by
+      the widget only under niri).
 - [ ] Ask the Omarchy maintainers about non-Hyprland seams.
 - [ ] Upstream PRs: overlay fallback, popup dismissal fallback, a session
       switcher in Omarchy's SDDM theme (its `sessionIndex` asks the session
