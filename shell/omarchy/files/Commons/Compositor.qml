@@ -21,6 +21,18 @@ Singleton {
     ? (Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name || "") : "")
     : niriFocusedOutput
 
+  // Where notifications show, from niri's `environment {}` block:
+  //   NOA_NOTIFICATIONS_OUTPUT  an output name ("DP-4"); unset follows focus
+  //   NOA_NOTIFICATIONS_CORNER  "top-right" (default) or "bottom-right"
+  //   NOA_NOTIFICATIONS_MARGIN  extra pixels between the deck and the screen's
+  //                             right and bottom edges, to clear window
+  //                             borders (default 0)
+  readonly property string notificationOutput: String(Quickshell.env("NOA_NOTIFICATIONS_OUTPUT") || "")
+  readonly property string notificationCorner:
+    String(Quickshell.env("NOA_NOTIFICATIONS_CORNER") || "") === "bottom-right" ? "bottom-right" : "top-right"
+
+  readonly property int notificationMargin: Math.max(0, parseInt(Quickshell.env("NOA_NOTIFICATIONS_MARGIN") || "0") || 0)
+
   property string niriFocusedOutput: ""
   property var niriWorkspaceOutputs: ({})
   // niri's windows by id, as `niri msg --json windows` reports them.

@@ -29,7 +29,7 @@ before revealing:
 | Plugin | Missing under niri |
 |---|---|
 | bar | Blur sync. |
-| notifications | Shows on the focused output (patch 0003). Clicking one focuses its window (patch 0005). No fullscreen detection. |
+| notifications | Shows on the focused output (patch 0003). Clicking one focuses its window (patch 0005). Output, corner and edge margin are configurable (patch 0006). No fullscreen detection. |
 | media | Playback and control work. Its popup and keyboard shortcuts don't. |
 | lock | Uses the standard session-lock protocol, so it should work. Has Hyprland-specific failsafe logic; needs testing. |
 
@@ -153,6 +153,7 @@ load from `/usr/share/omarchy/shell/plugins`; only shared files such as
 | `0003-plugins-and-focus-without-hyprland` | Built-in plugins load from the patched copy, so patches reach them. Notifications and the laptop brightness keys use the focused output from `Compositor`. |
 | `0004-popups-dismiss-without-hyprland` | Bar popups (tray, tray menus, widget cards) close on a click outside the shell through a standard xdg-popup grab instead of `HyprlandFocusGrab`. |
 | `0005-notification-focus-without-hyprland` | Clicking a notification focuses the sender's window: notifications match windows from niri's window list (`Compositor.niriWindows`, kept from niri's event stream) and focus them with `niri msg action focus-window`. |
+| `0006-notification-placement` | Notifications can be pinned to one output, set in the bottom-right corner and kept further from the edges, from niri's `environment {}` block: `NOA_NOTIFICATIONS_OUTPUT` (an output name; unset follows focus, and a disconnected output falls back to focus), `NOA_NOTIFICATIONS_CORNER` (`top-right` or `bottom-right`) and `NOA_NOTIFICATIONS_MARGIN` (extra pixels from the right and bottom edges, to clear window borders). |
 
 Each patch is written to go upstream as is; drop it once it lands.
 

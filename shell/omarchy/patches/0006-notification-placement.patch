@@ -1,0 +1,43 @@
+diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
+--- a/plugins/notifications/Service.qml
++++ b/plugins/notifications/Service.qml
+@@ -33,7 +33,11 @@
+     var name = Commons.Compositor.focusedOutput
+     return displayNames.indexOf(name) >= 0 ? name : (displayNames[0] || "")
+   }
+-  readonly property string targetDisplayName: displayNames.indexOf(deckDisplayName) >= 0 ? deckDisplayName : focusedDisplayName
++  // A pinned output (Compositor.notificationOutput) wins while it is connected.
++  readonly property string pinnedDisplayName:
++    displayNames.indexOf(Commons.Compositor.notificationOutput) >= 0 ? Commons.Compositor.notificationOutput : ""
++  readonly property string targetDisplayName: pinnedDisplayName
++    || (displayNames.indexOf(deckDisplayName) >= 0 ? deckDisplayName : focusedDisplayName)
+   onDisplayNamesChanged: {
+     if (deckDisplayName && displayNames.indexOf(deckDisplayName) < 0)
+       deckDisplayName = focusedDisplayName
+@@ -70,8 +74,13 @@
+   readonly property bool barVertical: barPosition === "left" || barPosition === "right"
+   readonly property int defaultBarSize: barVertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
+   function marginsFor(screenName) {
+-    return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
++    var thickness = Delivery.barThickness(barRef, screenName, defaultBarSize)
++    var m = Delivery.deckMargins(barPosition, thickness, Style.gapsOut)
++    m.bottom = (barPosition === "bottom" ? thickness : 0) + Style.gapsOut + Commons.Compositor.notificationMargin
++    m.right += Commons.Compositor.notificationMargin
++    return m
+   }
++  readonly property bool deckAtBottom: Commons.Compositor.notificationCorner === "bottom-right"
+   readonly property int notificationWidth: Style.space(380)
+   readonly property int maxNotificationWidth: Style.space(560)
+ 
+@@ -1658,8 +1667,10 @@
+         id: clipper
+         visible: surface.showingNotifications
+         anchors.right: parent.right
+-        anchors.top: parent.top
++        anchors.top: service.deckAtBottom ? undefined : parent.top
+         anchors.topMargin: surface.margins.top
++        anchors.bottom: service.deckAtBottom ? parent.bottom : undefined
++        anchors.bottomMargin: surface.margins.bottom
+         // Room for the arrival's scale animation, and the gap from the edge.
+         readonly property int motionInset: Style.spacing.sm
+         width: surface.maxCardWidth + motionInset + surface.margins.right
