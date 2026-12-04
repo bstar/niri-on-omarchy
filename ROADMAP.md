@@ -2,8 +2,8 @@
 
 ## 0. Groundwork
 
-- [ ] Put the author's `~/.config` under git, so any cross-session change is visible.
-- [ ] Install `niri`, `xwayland-satellite` and `xdg-desktop-portal-gnome` from the Arch repos.
+- [x] Put the author's `~/.config` under git, so any cross-session change is visible.
+- [x] Install `niri`, `xwayland-satellite` and `xdg-desktop-portal-gnome` from the Arch repos.
 - [ ] Run niri nested inside Hyprland and start the stock Omarchy shell in it.
       Confirm the [shell compatibility](docs/shell-compatibility.md) findings.
 
