@@ -1,0 +1,175 @@
+// Niri on Omarchy: shared defaults.
+//
+// Include this first from ~/.config/niri/config.kdl, along with
+// autostart.kdl (kept apart so a nested test can leave it out), then put your outputs,
+// workspaces and overrides after it. A bind defined later replaces the one
+// here. This file is only for what every Omarchy user would want; nothing
+// machine-specific goes in it.
+//
+// Binds follow Omarchy's defaults (default/hypr/bindings/*.lua) where niri has
+// a matching action. See docs/keybindings.md for the choices made.
+
+environment {
+    OMARCHY_PATH "/usr/share/omarchy"
+    XDG_SESSION_TYPE "wayland"
+    GDK_BACKEND "wayland,x11,*"
+    QT_QPA_PLATFORM "wayland;xcb"
+    QT_QPA_PLATFORMTHEME "gtk3"
+    MOZ_ENABLE_WAYLAND "1"
+    ELECTRON_OZONE_PLATFORM_HINT "wayland"
+    OZONE_PLATFORM "wayland"
+    XCURSOR_SIZE "24"
+}
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+            options "omarchy:shift_caps_compose"
+        }
+        repeat-rate 40
+        repeat-delay 250
+        numlock
+    }
+    touchpad {
+        tap
+    }
+}
+
+layout {
+    gaps 10
+    center-focused-column "never"
+    default-column-width { proportion 0.5; }
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    focus-ring { off; }
+    border {
+        width 3
+    }
+}
+
+prefer-no-csd
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+screenshot-path "~/Pictures/Screenshots/screenshot-%Y-%m-%d-%H%M%S.png"
+
+binds {
+    // Help
+    Mod+K hotkey-overlay-title="Keybindings" { show-hotkey-overlay; }
+
+    // Apps
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "omarchy-launch-terminal"; }
+    Mod+Shift+Return hotkey-overlay-title="Browser" { spawn "omarchy-launch-browser"; }
+    Mod+Shift+B { spawn "omarchy-launch-browser"; }
+    Mod+Shift+Alt+B { spawn "omarchy-launch-browser" "--private"; }
+    Mod+Shift+F hotkey-overlay-title="File manager" { spawn "omarchy-launch-nautilus"; }
+    Mod+Shift+N hotkey-overlay-title="Editor" { spawn "omarchy-launch-editor"; }
+    Mod+Shift+T hotkey-overlay-title="Activity" { spawn "omarchy-launch-tui" "btop"; }
+    Mod+Shift+M { spawn "omarchy-launch-spotify"; }
+    Mod+Shift+Slash { spawn "omarchy-launch-1password"; }
+    Mod+Shift+E hotkey-overlay-title="Email" { spawn "omarchy-launch-webapp" "https://app.hey.com"; }
+
+    // Omarchy shell. Menus and panels open through the shell's IPC; until
+    // the overlay fix lands upstream they load but don't show under niri.
+    Mod+Space hotkey-overlay-title="Omarchy menu" { spawn "omarchy-menu" "toggle" "root"; }
+    Mod+Escape hotkey-overlay-title="System menu" { spawn "omarchy-menu" "toggle" "system"; }
+    Mod+Ctrl+C { spawn "omarchy-menu" "toggle" "capture"; }
+    Mod+Ctrl+T { spawn "omarchy-menu" "toggle" "theme"; }
+    Mod+Ctrl+Space { spawn "omarchy-menu" "toggle" "background"; }
+    Mod+Ctrl+V { spawn "omarchy-shell" "shell" "toggle" "omarchy.clipboard"; }
+    Mod+Ctrl+E { spawn "omarchy-shell" "shell" "toggle" "omarchy.emojis"; }
+    Mod+Shift+Space hotkey-overlay-title="Toggle bar" { spawn "omarchy-toggle-bar"; }
+    Mod+Comma { spawn "omarchy-shell" "notifications" "act"; }
+    Mod+Shift+Comma { spawn "omarchy-shell" "notifications" "dismissAll"; }
+    Mod+Ctrl+L hotkey-overlay-title="Lock" { spawn "omarchy-system-lock"; }
+
+    // Screenshots use niri's own tools.
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+
+    // Media and hardware keys
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "omarchy-audio-output-volume" "raise"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "omarchy-audio-output-volume" "lower"; }
+    XF86AudioMute allow-when-locked=true { spawn "omarchy-audio-output-volume" "mute-toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn "omarchy-audio-input-mute"; }
+    XF86AudioPlay allow-when-locked=true { spawn "omarchy-shell" "media" "playPause"; }
+    XF86AudioPause allow-when-locked=true { spawn "omarchy-shell" "media" "playPause"; }
+    XF86AudioNext allow-when-locked=true { spawn "omarchy-shell" "media" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "omarchy-shell" "media" "previous"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "omarchy-brightness-display" "+5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "omarchy-brightness-display" "5%-"; }
+
+    // Windows
+    Mod+W repeat=false { close-window; }
+    Mod+Q repeat=false { close-window; }
+    Mod+F { fullscreen-window; }
+    Mod+Alt+F { maximize-column; }
+    Mod+M { maximize-column; }
+    Mod+T { toggle-window-floating; }
+    Mod+O hotkey-overlay-title="Overview" { toggle-overview; }
+    Mod+R { switch-preset-column-width; }
+    Mod+C { center-column; }
+
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-up; }
+    Mod+Down  { focus-window-down; }
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Down  { move-window-down; }
+
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+
+    Mod+BracketLeft  { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+
+    // Workspaces. These are by position; a config with named workspaces
+    // tied to monitors overrides them.
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+Shift+0 { move-column-to-workspace 10; }
+
+    Mod+Tab { focus-workspace-down; }
+    Mod+Shift+Tab { focus-workspace-up; }
+    Mod+Ctrl+Tab { focus-workspace-previous; }
+
+    // Monitors
+    Ctrl+Alt+Tab { focus-monitor-next; }
+    Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Shift+Alt+Left  { move-workspace-to-monitor-left; }
+    Mod+Shift+Alt+Right { move-workspace-to-monitor-right; }
+
+    // Session. Quit is on a deliberately awkward chord, because Mod+Shift+E
+    // is Email in Omarchy.
+    Mod+Ctrl+Shift+E { quit; }
+    Mod+Shift+P { power-off-monitors; }
+}

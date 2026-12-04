@@ -1,0 +1,11 @@
+// Niri on Omarchy: what a real niri login starts.
+//
+// Kept out of omarchy.kdl so a nested test session can skip it:
+// dbus-update-activation-environment would otherwise push the nested
+// session's WAYLAND_DISPLAY into the running Hyprland session.
+
+spawn-sh-at-startup "dbus-update-activation-environment --systemd --all"
+spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-launch-shell\""
+spawn-at-startup "omarchy-powerprofiles-init"
+spawn-sh-at-startup "uwsm-app -- udiskie --automount --no-notify --no-tray"
+spawn-sh-at-startup "sleep 2 && omarchy-hook post-boot"
