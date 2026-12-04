@@ -1,7 +1,16 @@
 diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
 --- a/plugins/notifications/Service.qml
 +++ b/plugins/notifications/Service.qml
-@@ -30,7 +30,7 @@
+@@ -10,7 +10,8 @@
+ import Quickshell.Wayland
+ import Quickshell.Hyprland
+ import Quickshell.Services.Notifications
+ import qs.Commons
++import qs.Commons as Commons
+ 
+ import "Store.js" as Store
+ import "Security.js" as Security
+@@ -30,7 +31,7 @@
    property string deckDisplayName: ""
    readonly property var displayNames: Quickshell.screens.map(function(screen) { return screen.name })
    readonly property string focusedDisplayName: {
