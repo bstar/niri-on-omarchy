@@ -45,10 +45,20 @@ layout {
         proportion 0.5
         proportion 0.66667
     }
+    // A border instead of a focus ring, as in Omarchy. niri's border is off
+    // unless turned on. Colors come from theme.kdl.
     focus-ring { off; }
     border {
-        width 3
+        on
+        width 2
     }
+}
+
+// Open windows as columns, not maximized. Some apps (kitty among them) ask
+// for maximized on open, which in niri means edge to edge with no gaps.
+window-rule {
+    open-maximized false
+    open-maximized-to-edges false
 }
 
 prefer-no-csd
