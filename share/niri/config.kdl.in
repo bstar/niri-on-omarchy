@@ -1,0 +1,21 @@
+// Your niri config. Only the niri session reads it; Hyprland never does.
+// noa-install wrote this starter once and never overwrites it.
+//
+// Omarchy's shared defaults come first; anything below overrides them.
+// Reference: https://github.com/YaLTeR/niri/wiki/Configuration:-Introduction
+
+include "@LINK@/share/niri/omarchy.kdl"
+include "@LINK@/share/niri/autostart.kdl"
+include "theme.kdl"
+
+// Monitors. List them with `niri msg outputs`.
+// output "DP-1" {
+//     mode "3840x2160@144"
+//     scale 1.5
+//     position x=0 y=0
+// }
+
+// Your own keybinds go here; they replace a default bound to the same keys.
+// binds {
+//     Mod+Return { spawn "xdg-terminal-exec"; }
+// }

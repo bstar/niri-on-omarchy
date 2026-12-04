@@ -40,7 +40,7 @@
 
 ## 4. Release
 
-- [ ] Installer and uninstaller (uninstall leaves Hyprland exactly as before).
-- [ ] PKGBUILD.
+- [x] Installer and uninstaller (uninstall leaves Hyprland exactly as before).
+- [x] PKGBUILD.
 - [ ] CI against the latest Omarchy.
 - [ ] Ask the maintainers about the name before going public.

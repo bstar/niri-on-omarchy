@@ -1,0 +1,82 @@
+#!/bin/bash
+
+# Undo noa-install for the current user.
+#
+#   noa-uninstall            remove the hook, link and caches
+#   noa-uninstall --config   also remove ~/.config/niri (asks first)
+#   noa-uninstall --sddm     also remove the login screen session switcher
+#                            (system-wide, with sudo)
+#
+# Hyprland was never changed, so there is nothing to restore there.
+
+set -euo pipefail
+
+link="$HOME/.local/share/niri-on-omarchy"
+hook="$HOME/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/niri-on-omarchy"
+remove_config=false
+sddm=false
+
+for arg in "$@"; do
+  case $arg in
+    --config) remove_config=true ;;
+    --sddm) sddm=true ;;
+    -h|--help) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "noa-uninstall: unknown option $arg" >&2; exit 2 ;;
+  esac
+done
+
+if [[ $EUID -eq 0 ]]; then
+  echo "noa-uninstall: run as your own user, not root." >&2
+  exit 1
+fi
+
+if [[ -n ${NIRI_SOCKET:-} ]]; then
+  echo "noa-uninstall: you're in the niri session; log into Omarchy (Hyprland) first." >&2
+  exit 1
+fi
+
+step() { printf '\033[1m%s\033[0m\n' "$*"; }
+
+sddm_installed=false
+[[ -e /etc/sddm.conf.d/zz-niri-on-omarchy.conf || -d /usr/share/sddm/themes/niri-on-omarchy ]] && sddm_installed=true
+
+# The login theme goes first, while its script is still reachable.
+if $sddm && $sddm_installed; then
+  step "Removing the login screen session switcher (sudo)"
+  sudo "$(dirname "$(readlink -f "$0")")/noa-sddm-theme" uninstall
+  sddm_installed=false
+fi
+
+step "Removing the theme-set hook"
+rm -f "$hook"
+
+step "Removing the shell cache"
+rm -rf "$cache"
+
+portals="$HOME/.config/xdg-desktop-portal/niri-portals.conf"
+if [[ -f $portals ]] && cmp -s "$portals" "$(readlink -f "$0" | xargs dirname)/../share/xdg-desktop-portal/niri-portals.conf"; then
+  step "Removing $portals"
+  rm -f "$portals"
+  rmdir --ignore-fail-on-non-empty "${portals%/*}"
+fi
+
+if [[ -L $link ]]; then
+  step "Removing the $link link"
+  rm -f "$link"
+fi
+
+if $remove_config && [[ -d $HOME/.config/niri ]]; then
+  read -r -p "Delete $HOME/.config/niri and everything in it? [y/N] " answer
+  if [[ $answer == [yY]* ]]; then
+    rm -rf "$HOME/.config/niri"
+    step "Removed $HOME/.config/niri"
+  fi
+else
+  echo "Left $HOME/.config/niri in place (noa-uninstall --config removes it)."
+fi
+
+echo
+$sddm_installed && echo "The login screen session switcher is still installed for all users (noa-uninstall --sddm removes it)."
+echo "Done. The niri session still shows at the login screen while the niri"
+echo "package is installed; 'sudo pacman -R niri' removes it."

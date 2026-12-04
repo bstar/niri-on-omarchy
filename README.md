@@ -4,7 +4,7 @@ Run the [niri](https://github.com/YaLTeR/niri) scrollable-tiling compositor as a
 second session on a stock [Omarchy](https://omarchy.org) install, with the
 Omarchy shell, themes and keybindings carried over.
 
-> Status: early planning. Nothing here is installable yet.
+> Status: early, but usable day to day. Expect rough edges.
 
 Niri on Omarchy is an independent community add-on. It is not part of Omarchy
 and is not endorsed by its maintainers.
@@ -49,53 +49,45 @@ and is not endorsed by its maintainers.
 
 MIT. See [LICENSE](LICENSE).
 
-## Try it
+## Install
 
-Early days; expect rough edges.
+From a checkout:
 
 ```sh
-sudo pacman -S niri xwayland-satellite xdg-desktop-portal-gnome
+sudo pacman -S --needed niri xwayland-satellite xdg-desktop-portal-gnome
 git clone https://github.com/bstar/niri-on-omarchy ~/projects/niri-on-omarchy
-ln -s ~/projects/niri-on-omarchy ~/.local/share/niri-on-omarchy
+~/projects/niri-on-omarchy/bin/noa-install --sddm
 ```
 
-Then start `~/.config/niri/config.kdl` with:
+Or build the Arch package, which puts the project in
+`/usr/share/niri-on-omarchy` and the `noa-*` commands on PATH, then run the
+per-user setup:
 
-```kdl
-include "/home/YOU/.local/share/niri-on-omarchy/share/niri/omarchy.kdl"
-include "/home/YOU/.local/share/niri-on-omarchy/share/niri/autostart.kdl"
+```sh
+cd ~/projects/niri-on-omarchy/packaging/arch && makepkg -si
+noa-install --sddm
 ```
 
-and add `~/.config/xdg-desktop-portal/niri-portals.conf`:
-
-```ini
-[preferred]
-default=gnome;gtk
-org.freedesktop.impl.portal.Secret=gnome-keyring
-```
-
-Omarchy's login screen has no session picker, so install this project's
-copy of it, which adds one:
-
-```bash
-sudo ~/.local/share/niri-on-omarchy/bin/noa-sddm-theme install
-```
+`noa-install` is safe to re-run. It links `~/.local/share/niri-on-omarchy` to
+the project, writes a starter `~/.config/niri/config.kdl` and
+`~/.config/xdg-desktop-portal/niri-portals.conf` if you have none, generates
+`~/.config/niri/theme.kdl`, and adds the theme-set hook below. `--sddm` (with
+sudo) installs a copy of Omarchy's login theme that adds a session switcher,
+since Omarchy's has none.
 
 At the login screen, press Tab (or click the name under the password box) to
 switch between "omarchy" and "niri". SDDM remembers the choice for next time.
-`sudo noa-sddm-theme uninstall` puts Omarchy's theme back. Hyprland's files
-are never touched.
+
+`noa-uninstall` removes the hook, link, cache and the portal file it wrote,
+from a Hyprland session. `--sddm` also puts Omarchy's login theme back and
+`--config` deletes `~/.config/niri`. Hyprland's files are never touched, so
+there is nothing to restore there.
 
 ### Theme colors
 
-To make niri follow `omarchy theme set`, install the theme hook:
-
-```bash
-printf '#!/bin/sh\nexec "$HOME/.local/share/niri-on-omarchy/bin/noa-theme-sync"\n' \
-  > ~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy
-chmod +x ~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy
-```
-
-It rewrites `~/.config/niri/theme.kdl`, so keep your own color changes in
-`config.kdl` after the `include "theme.kdl"` line. niri login also runs the
-sync, which catches theme changes made from Hyprland.
+`noa-install` adds a hook,
+`~/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy`, that runs
+`noa-theme-sync` on every `omarchy theme set`. It rewrites
+`~/.config/niri/theme.kdl`, so keep your own color changes in `config.kdl`
+after the `include "theme.kdl"` line. niri login also runs the sync, which
+catches theme changes made from Hyprland.
