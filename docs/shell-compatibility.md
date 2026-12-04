@@ -74,16 +74,21 @@ Confirmed:
 - The bar, background and notification layer surfaces are created
   (`niri msg layers` lists `omarchy-bar`, `omarchy-background`,
   `omarchy-notifications`), and the bar reserves its strip.
-- **The bar never draws**, with the stock config (throwaway `HOME` holding
-  only Omarchy's default `shell.json`) as well as with a user config full of
-  third-party plugins. So this is in the core shell, not in plugins. The
-  background layer does paint (black with no wallpaper set); the stock run
-  also created the `omarchy-dock` layer.
-- Cause not found yet. Leads: the bar is a full-screen transparent `Top`
-  layer with an input mask on the strip (`implicitHeight: screen.height`),
-  and its visibility hangs on `cutoutPending` and `Hyprland.monitorFor`.
-  Next step: run the checkout's shell under niri with logging added around
-  `barWindow.visible` and the strip's geometry.
+- **Blank screen, solved.** The bar draws fine; it was hidden under the
+  login cover from `services/BackgroundIntro.qml`, a full-screen black
+  `Overlay` layer (namespace `omarchy-background`) that fades out once a new
+  login has been recorded. A login counts as recorded when
+  `~/.local/state/omarchy/background-intro.session-id` matches
+  `OMARCHY_SESSION_ID`, falling back to `HYPRLAND_INSTANCE_SIGNATURE`.
+  `omarchy-theme-bg-boot-intro` writes that file, but exits early when
+  neither variable is set. Under niri neither is set, so the cover stays up
+  for good unless the wallpaper service reports ready.
+- **Fix (this project, no upstream change):** the niri session exports a
+  fresh `OMARCHY_SESSION_ID` per login in niri's `environment {}` block.
+  Confirmed nested: with it set, the cover drops to the `Bottom` layer and
+  the stock bar renders (workspaces, clock, tray, indicators).
+- Possible upstream nicety: a timeout on the startup cover, so a missing
+  session ID can't blank the desktop.
 
 Testing gotchas:
 
