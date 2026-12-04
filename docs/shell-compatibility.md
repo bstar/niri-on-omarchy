@@ -29,7 +29,7 @@ before revealing:
 | Plugin | Missing under niri |
 |---|---|
 | bar | Blur sync. |
-| notifications | Shows on the focused output (patch 0003). No fullscreen detection. Clicking a notification doesn't focus its window. |
+| notifications | Shows on the focused output (patch 0003). Clicking one focuses its window (patch 0005). No fullscreen detection. |
 | media | Playback and control work. Its popup and keyboard shortcuts don't. |
 | lock | Uses the standard session-lock protocol, so it should work. Has Hyprland-specific failsafe logic; needs testing. |
 
@@ -152,6 +152,7 @@ load from `/usr/share/omarchy/shell/plugins`; only shared files such as
 | `0002-overlay-without-hyprland` | `OverlayWindow` no longer waits for a Hyprland monitor, so the menus, OSD, clipboard, emoji picker and other overlays show under niri. |
 | `0003-plugins-and-focus-without-hyprland` | Built-in plugins load from the patched copy, so patches reach them. Notifications and the laptop brightness keys use the focused output from `Compositor`. |
 | `0004-popups-dismiss-without-hyprland` | Bar popups (tray, tray menus, widget cards) close on a click outside the shell through a standard xdg-popup grab instead of `HyprlandFocusGrab`. |
+| `0005-notification-focus-without-hyprland` | Clicking a notification focuses the sender's window: notifications match windows from niri's window list (`Compositor.niriWindows`, kept from niri's event stream) and focus them with `niri msg action focus-window`. |
 
 Each patch is written to go upstream as is; drop it once it lands.
 

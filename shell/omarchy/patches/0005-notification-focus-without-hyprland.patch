@@ -1,0 +1,48 @@
+diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
+--- a/plugins/notifications/Service.qml
++++ b/plugins/notifications/Service.qml
+@@ -949,6 +949,7 @@
+   }
+ 
+   function openWindows() {
++    if (Commons.Compositor.niri) return niriOpenWindows()
+     var list = Hyprland.toplevels ? Hyprland.toplevels.values : []
+     var out = []
+     for (var i = 0; i < list.length; i++) {
+@@ -965,6 +966,28 @@
+     return out
+   }
+ 
++  // niri's windows in the same shape; the address is niri's window id, and
++  // focusOrder ranks windows by when they last had focus.
++  function niriOpenWindows() {
++    var all = Commons.Compositor.niriWindows || {}
++    var out = []
++    for (var id in all) {
++      var w = all[id]
++      if (!w.app_id) continue
++      var ts = w.focus_timestamp || { secs: 0, nanos: 0 }
++      out.push({ wmClass: String(w.app_id), title: String(w.title || ""),
++                 address: String(w.id), pid: Number(w.pid || 0),
++                 focused: !!w.is_focused,
++                 stamp: Number(ts.secs || 0) * 1e9 + Number(ts.nanos || 0) })
++    }
++    out.sort(function(x, y) {
++      if (x.focused !== y.focused) return x.focused ? -1 : 1
++      return y.stamp - x.stamp
++    })
++    for (var i = 0; i < out.length; i++) out[i].focusOrder = i
++    return out
++  }
++
+   readonly property var browserClasses: /^(chrome|chromium|firefox|zen|brave|edge|vivaldi|helium)/
+ 
+   // Every Chrome window title ends "- Google Chrome"; left on, a google.com
+@@ -1062,6 +1085,7 @@
+   // By address, because a class is not an identity.
+   function focusWindow(win) {
+     if (!win) return
++    if (Commons.Compositor.niri) { Commons.Compositor.focusNiriWindow(win.address); return }
+     if (!/^0x[0-9a-f]+$/i.test(String(win.address || ""))) return
+     Hyprland.dispatch('hl.dsp.focus({window = hl.get_window("address:' + win.address + '")})')
+   }

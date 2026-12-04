@@ -9,7 +9,8 @@ import Quickshell.Io
 // code that would otherwise ask Quickshell.Hyprland directly.
 //
 // Added by niri-on-omarchy. Under Hyprland it reads Quickshell.Hyprland as
-// before; under niri it follows `niri msg --json event-stream`.
+// before; under niri it follows `niri msg --json event-stream`, which
+// also keeps niri's window list for notification click-to-focus.
 Singleton {
   id: root
 
@@ -22,6 +23,23 @@ Singleton {
 
   property string niriFocusedOutput: ""
   property var niriWorkspaceOutputs: ({})
+  // niri's windows by id, as `niri msg --json windows` reports them.
+  property var niriWindows: ({})
+
+  function setNiriWindow(win) {
+    var next = Object.assign({}, niriWindows)
+    if (win.is_focused) {
+      for (var id in next)
+        if (next[id].is_focused) next[id] = Object.assign({}, next[id], { is_focused: false })
+    }
+    next[win.id] = win
+    niriWindows = next
+  }
+
+  function focusNiriWindow(id) {
+    if (!niri || !(Number(id) > 0)) return
+    Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(Number(id))])
+  }
 
   function handleNiri(line) {
     var event
@@ -34,6 +52,26 @@ Singleton {
         if (ws.is_focused && ws.output) root.niriFocusedOutput = ws.output
       })
       niriWorkspaceOutputs = outputs
+    } else if (event.WindowsChanged) {
+      var windows = {}
+      event.WindowsChanged.windows.forEach(function(w) { windows[w.id] = w })
+      niriWindows = windows
+    } else if (event.WindowOpenedOrChanged) {
+      setNiriWindow(event.WindowOpenedOrChanged.window)
+    } else if (event.WindowClosed) {
+      var left = Object.assign({}, niriWindows)
+      delete left[event.WindowClosed.id]
+      niriWindows = left
+    } else if (event.WindowFocusChanged) {
+      var focused = event.WindowFocusChanged.id
+      var all = {}
+      for (var id in niriWindows)
+        all[id] = Object.assign({}, niriWindows[id], { is_focused: Number(id) === focused })
+      niriWindows = all
+    } else if (event.WindowFocusTimestampChanged) {
+      var e = event.WindowFocusTimestampChanged
+      if (niriWindows[e.id])
+        setNiriWindow(Object.assign({}, niriWindows[e.id], { focus_timestamp: e.focus_timestamp }))
     } else if (event.WorkspaceActivated && event.WorkspaceActivated.focused) {
       var output = niriWorkspaceOutputs[event.WorkspaceActivated.id]
       if (output) niriFocusedOutput = output
