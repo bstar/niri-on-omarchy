@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Clear the saved "maximized" state of Firefox-family browsers (Zen, Firefox,
+# LibreWolf) so they open as normal columns under niri.
+#
+# Omarchy's Hyprland config ignores every window's maximize request, so a
+# browser can save itself as maximized there without it showing. niri has no
+# such rule: the browser asks to maximize right after opening and fills the
+# screen edge to edge. This runs at niri login, before any browser starts,
+# and skips a browser that is already running (it would overwrite the file
+# on exit anyway).
+
+set -u
+
+for root in "$HOME/.zen" "$HOME/.config/zen" "$HOME/.mozilla/firefox" "$HOME/.librewolf"; do
+  [[ -d $root ]] || continue
+  for store in "$root"/*/xulstore.json; do
+    [[ -f $store ]] || continue
+    profile=$(dirname "$store")
+    # A running browser holds a lock link in its profile.
+    [[ -L $profile/lock || -e $profile/.parentlock && -n $(fuser "$profile/.parentlock" 2>/dev/null) ]] && continue
+    python3 - "$store" <<'EOF'
+import json, os, sys
+path = sys.argv[1]
+try:
+    with open(path) as f:
+        data = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+changed = False
+for window in data.values():
+    if isinstance(window, dict):
+        for attrs in window.values():
+            if isinstance(attrs, dict) and attrs.get("sizemode") == "maximized":
+                attrs["sizemode"] = "normal"
+                changed = True
+if changed:
+    tmp = path + ".noa-tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, separators=(",", ":"))
+    os.replace(tmp, path)
+EOF
+  done
+done
