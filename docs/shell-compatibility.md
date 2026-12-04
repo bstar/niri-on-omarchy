@@ -74,9 +74,16 @@ Confirmed:
 - The bar, background and notification layer surfaces are created
   (`niri msg layers` lists `omarchy-bar`, `omarchy-background`,
   `omarchy-notifications`), and the bar reserves its strip.
-- **But nothing is drawn**: not the bar, not the background. Cause unknown.
-  So far this was only tested with one user's config, which has third-party
-  plugins (including its own background plugin); a stock-config run is next.
+- **The bar never draws**, with the stock config (throwaway `HOME` holding
+  only Omarchy's default `shell.json`) as well as with a user config full of
+  third-party plugins. So this is in the core shell, not in plugins. The
+  background layer does paint (black with no wallpaper set); the stock run
+  also created the `omarchy-dock` layer.
+- Cause not found yet. Leads: the bar is a full-screen transparent `Top`
+  layer with an input mask on the strip (`implicitHeight: screen.height`),
+  and its visibility hangs on `cutoutPending` and `Hyprland.monitorFor`.
+  Next step: run the checkout's shell under niri with logging added around
+  `barWindow.visible` and the strip's geometry.
 
 Testing gotchas:
 
