@@ -8,6 +8,8 @@
 #   to HYPRLAND_INSTANCE_SIGNATURE. Under niri neither is set, so without this
 #   the desktop stays black behind the cover.
 # - It checks that the compositor is alive with `niri msg`, not hyprctl.
+# - It runs the patched copy of the shell from noa-build-shell, which fixes
+#   what doesn't work outside Hyprland (overlays such as the menus).
 
 set -u
 
@@ -28,10 +30,11 @@ export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 unset HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD
 
 run_shell() {
-  local startup_background
+  local startup_background shell_dir
+  shell_dir=$("$(dirname "$(readlink -f "$0")")/noa-build-shell") || shell_dir="$OMARCHY_PATH/shell"
   startup_background=$(readlink -f "$HOME/.local/state/omarchy/current/background" 2>/dev/null)
   OMARCHY_STARTUP_BACKGROUND="$startup_background" QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 \
-    systemd-cat -t omarchy-shell -- quickshell -n -p "$OMARCHY_PATH/shell" &
+    systemd-cat -t omarchy-shell -- quickshell -n -p "$shell_dir" &
   shell_pid=$!
 
   local status

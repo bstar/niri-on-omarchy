@@ -1,0 +1,66 @@
+#!/bin/bash
+
+# Build the Omarchy shell that the niri session runs: a copy of the installed
+# shell with this project's patches (shell/omarchy/patches) and added files
+# (shell/omarchy/files) applied. Prints the directory to run.
+#
+# The copy is cached under ~/.cache/niri-on-omarchy/shell, keyed by the
+# installed shell and the patches, so an Omarchy update or a patch change
+# rebuilds it. If any patch no longer applies, it prints the stock shell
+# instead and logs why: the session still gets a bar, only without the fixes.
+#
+# Hyprland never runs this copy. OMARCHY_PATH stays /usr/share/omarchy, and
+# the shell names its IPC socket from OMARCHY_PATH, so omarchy-shell and
+# omarchy-menu reach the copy unchanged.
+
+set -euo pipefail
+
+stock="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
+project="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+patches="$project/shell/omarchy/patches"
+files="$project/shell/omarchy/files"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/niri-on-omarchy/shell"
+
+fallback() {
+  logger -t niri-on-omarchy "noa-build-shell: $1; running the stock shell."
+  echo "noa-build-shell: $1; running the stock shell." >&2
+  echo "$stock"
+  exit 0
+}
+
+[[ -f $stock/shell.qml ]] || { echo "noa-build-shell: no shell at $stock" >&2; exit 1; }
+
+key=$(
+  {
+    (cd "$stock" && find . -type f -printf '%P %s %T@\n' | sort)
+    (cd "$project/shell/omarchy" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
+  } | sha256sum | cut -c1-16
+)
+out="$cache/$key"
+
+if [[ -f $out/shell.qml ]]; then
+  echo "$out"
+  exit 0
+fi
+
+mkdir -p "$cache"
+work=$(mktemp -d "$cache/.build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+cp -a "$stock/." "$work/"
+[[ -d $files ]] && cp -a "$files/." "$work/"
+
+for patch_file in "$patches"/*.patch; do
+  [[ -e $patch_file ]] || continue
+  if ! patch -d "$work" -p1 --forward --batch --silent --no-backup-if-mismatch < "$patch_file" >/dev/null; then
+    fallback "$(basename "$patch_file") no longer applies to this Omarchy"
+  fi
+done
+
+mv "$work" "$out"
+trap - EXIT
+
+# Keep only the current build.
+find "$cache" -mindepth 1 -maxdepth 1 -type d ! -name "$key" -exec rm -rf {} +
+
+echo "$out"

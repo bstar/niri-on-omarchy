@@ -85,8 +85,8 @@ binds {
     Mod+Shift+Slash { spawn "omarchy-launch-1password"; }
     Mod+Shift+E hotkey-overlay-title="Email" { spawn "omarchy-launch-webapp" "https://app.hey.com"; }
 
-    // Omarchy shell. Menus and panels open through the shell's IPC; until
-    // the overlay fix lands upstream they load but don't show under niri.
+    // Omarchy shell. Menus and panels open through the shell's IPC; they
+    // show under niri thanks to the patched shell (bin/noa-build-shell).
     Mod+Space hotkey-overlay-title="Omarchy menu" { spawn "omarchy-menu" "toggle" "root"; }
     Mod+Escape hotkey-overlay-title="System menu" { spawn "omarchy-menu" "toggle" "system"; }
     Mod+Ctrl+C { spawn "omarchy-menu" "toggle" "capture"; }

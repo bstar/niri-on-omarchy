@@ -1,0 +1,10 @@
+--- a/Commons/qmldir
++++ b/Commons/qmldir
+@@ -2,6 +2,7 @@
+ singleton AudioNodes 1.0 AudioNodes.qml
+ singleton Border 1.0 Border.qml
+ singleton Color 1.0 Color.qml
++singleton Compositor 1.0 Compositor.qml
+ singleton I18n 1.0 I18n.qml
+ singleton InputDevices 1.0 InputDevices.qml
+ singleton IpcRegistry 1.0 IpcRegistry.qml

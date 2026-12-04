@@ -1,0 +1,45 @@
+--- a/Ui/OverlayWindow.qml
++++ b/Ui/OverlayWindow.qml
+@@ -17,6 +17,10 @@
+ 
+   property var targetScreen: null
+   readonly property var targetMonitor: {
++    // Without Hyprland there is no monitor object; the screen stands in, and
++    // contentReady skips the scale check.
++    if (!Commons.Compositor.hyprland)
++      return targetScreen ? { name: targetScreen.name } : null
+     var monitors = Hyprland.monitors.values
+     for (var i = 0; i < monitors.length; i++) {
+       if (targetScreen && monitors[i].name === targetScreen.name) return monitors[i]
+@@ -29,7 +33,8 @@
+   // compare in those units to tolerate floating point rounding.
+   readonly property bool contentReady: shown && backingWindowVisible && !!targetScreen
+     && width === targetScreen.width && height === targetScreen.height
+-    && !!targetMonitor && Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120)
++    && !!targetMonitor && (!Commons.Compositor.hyprland
++      || Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120))
+   property bool contentRevealed: false
+ 
+   onContentReadyChanged: {
+@@ -42,8 +47,7 @@
+   }
+ 
+   function focusedScreen() {
+-    var monitor = Hyprland.focusedMonitor
+-    var name = monitor ? String(monitor.name || "") : ""
++    var name = Commons.Compositor.focusedOutput
+     for (var i = 0; i < Quickshell.screens.length; i++) {
+       if (Quickshell.screens[i].name === name) return Quickshell.screens[i]
+     }
+@@ -54,9 +58,9 @@
+   // scale can lag behind Qt. Refresh on opening and on scale changes while open.
+   onShownChanged: {
+     targetScreen = shown ? focusedScreen() : null
+-    if (shown) Hyprland.refreshMonitors()
++    if (shown && Commons.Compositor.hyprland) Hyprland.refreshMonitors()
+   }
+-  onDevicePixelRatioChanged: if (shown) Hyprland.refreshMonitors()
++  onDevicePixelRatioChanged: if (shown && Commons.Compositor.hyprland) Hyprland.refreshMonitors()
+ 
+   Connections {
+     target: Quickshell

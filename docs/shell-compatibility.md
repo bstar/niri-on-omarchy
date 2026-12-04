@@ -133,3 +133,22 @@ Logged into niri from SDDM through the session switcher, on two monitors:
 - On a real output the custom bar shows its full layout, with the clock and
   status widgets. The workspace section is empty, since it only knows
   Hyprland (`quickshell.hyprland.ipc: ServerNotFoundError`).
+
+## Patched shell
+
+The niri session runs a patched copy of the installed shell, built by
+`bin/noa-build-shell` into `~/.cache/niri-on-omarchy/shell/<key>` on each
+launch. The key covers the installed shell and the patches, so an Omarchy
+update rebuilds it. If a patch stops applying, the session falls back to the
+stock shell and logs it to the journal under `niri-on-omarchy`.
+`OMARCHY_PATH` is unchanged, and the shell names its IPC socket from it, so
+`omarchy-menu` and `omarchy-shell` reach the copy as usual. Plugins still
+load from `/usr/share/omarchy/shell/plugins`; only shared files such as
+`Ui/` and `Commons/` come from the copy.
+
+| Patch | Fixes |
+|---|---|
+| `files/Commons/Compositor.qml`, `0001-compositor-singleton` | A `Compositor` singleton: which compositor is running, and the focused output (from niri's event stream under niri). |
+| `0002-overlay-without-hyprland` | `OverlayWindow` no longer waits for a Hyprland monitor, so the menus, OSD, clipboard, emoji picker and other overlays show under niri. |
+
+Each patch is written to go upstream as is; drop it once it lands.

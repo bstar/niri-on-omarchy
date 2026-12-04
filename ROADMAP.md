@@ -30,6 +30,8 @@
 - [x] Port a workspace widget to it (`shell/niri/NiriWorkspaces.qml`, loaded by
       the widget only under niri).
 - [ ] Ask the Omarchy maintainers about non-Hyprland seams.
+- [x] Patched shell for the niri session (`bin/noa-build-shell`), with the
+      overlay fix, so the Omarchy menus work.
 - [ ] Upstream PRs: overlay fallback, popup dismissal fallback, a session
       switcher in Omarchy's SDDM theme (its `sessionIndex` asks the session
       model for DisplayRole, which SDDM doesn't provide, so it never finds

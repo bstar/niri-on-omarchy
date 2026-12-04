@@ -39,7 +39,7 @@ bind translator's mapping table.
 | Key | Old niri | Omarchy |
 |---|---|---|
 | Super+J / Super+K | focus down / up | toggle split / keybindings |
-| Super+Space | overview | Omarchy menu (can't run under niri until the overlay fix) |
+| Super+Space | overview | Omarchy menu |
 | Super+\` | previous workspace | Quake console |
 | Super+Shift+/ | hotkey overlay | passwords |
 | Super+Shift+, | shorter preset height | dismiss notifications |
@@ -63,7 +63,7 @@ matching action:
 - Mod+M and Mod+Alt+F maximize the column; Mod+T toggles floating.
 - Print, Ctrl+Print and Alt+Print use niri's own screenshot actions.
 - Menus and panels (Mod+Space, Mod+Escape, Mod+Ctrl+V ...) are bound to the
-  shell's IPC, so they start working once the overlay fix is in.
+  shell's IPC, and show through the patched shell.
 - Quit is Mod+Ctrl+Shift+E.
 
 One user's overrides (`~/.config/niri/config.kdl`) bring back the old niri
