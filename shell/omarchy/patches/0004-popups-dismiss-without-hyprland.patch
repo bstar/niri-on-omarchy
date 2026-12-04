@@ -1,0 +1,22 @@
+diff -ruN a/Ui/PopupCard.qml b/Ui/PopupCard.qml
+--- a/Ui/PopupCard.qml
++++ b/Ui/PopupCard.qml
+@@ -88,11 +88,17 @@
+   // grab and we close the popup. Skipped for hover-mode popups so the cursor
+   // can move freely between the trigger and the popup.
+   HyprlandFocusGrab {
+-    active: root.open && root.triggerMode === "click"
++    active: root.open && root.triggerMode === "click" && Compositor.hyprland
+     windows: root.anchorWindow ? [root, root.anchorWindow] : [root]
+     onCleared: root.close()
+   }
+ 
++  // Other compositors (niri) don't have Hyprland's focus grab; a standard
++  // xdg-popup grab does the same job. Clicking outside the shell makes the
++  // compositor dismiss the popup, which unmaps it; close to match.
++  grabFocus: root.triggerMode === "click" && !Compositor.hyprland
++  onVisibleChanged: if (!visible && root.open && grabFocus) root.close()
++
+   anchor {
+     id: popupAnchor
+     window: anchorItem ? anchorItem.QsWindow.window : null

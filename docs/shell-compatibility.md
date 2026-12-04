@@ -28,7 +28,7 @@ before revealing:
 
 | Plugin | Missing under niri |
 |---|---|
-| bar | Blur sync. Tray menus don't close on an outside click (`HyprlandFocusGrab`). |
+| bar | Blur sync. |
 | notifications | Shows on the focused output (patch 0003). No fullscreen detection. Clicking a notification doesn't focus its window. |
 | media | Playback and control work. Its popup and keyboard shortcuts don't. |
 | lock | Uses the standard session-lock protocol, so it should work. Has Hyprland-specific failsafe logic; needs testing. |
@@ -151,6 +151,7 @@ load from `/usr/share/omarchy/shell/plugins`; only shared files such as
 | `files/Commons/Compositor.qml`, `0001-compositor-singleton` | A `Compositor` singleton: which compositor is running, and the focused output (from niri's event stream under niri). |
 | `0002-overlay-without-hyprland` | `OverlayWindow` no longer waits for a Hyprland monitor, so the menus, OSD, clipboard, emoji picker and other overlays show under niri. |
 | `0003-plugins-and-focus-without-hyprland` | Built-in plugins load from the patched copy, so patches reach them. Notifications and the laptop brightness keys use the focused output from `Compositor`. |
+| `0004-popups-dismiss-without-hyprland` | Bar popups (tray, tray menus, widget cards) close on a click outside the shell through a standard xdg-popup grab instead of `HyprlandFocusGrab`. |
 
 Each patch is written to go upstream as is; drop it once it lands.
 
