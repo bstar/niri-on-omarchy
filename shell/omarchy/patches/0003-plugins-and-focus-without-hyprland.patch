@@ -1,7 +1,7 @@
 diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
 --- a/plugins/notifications/Service.qml
 +++ b/plugins/notifications/Service.qml
-@@ -32,7 +32,7 @@
+@@ -30,7 +30,7 @@
    property string deckDisplayName: ""
    readonly property var displayNames: Quickshell.screens.map(function(screen) { return screen.name })
    readonly property string focusedDisplayName: {
@@ -13,7 +13,7 @@ diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qm
 diff -ruN a/services/BrightnessKeys.qml b/services/BrightnessKeys.qml
 --- a/services/BrightnessKeys.qml
 +++ b/services/BrightnessKeys.qml
-@@ -25,8 +25,7 @@
+@@ -35,8 +35,7 @@
    // Returns false when the focused display is not one to handle here, so the
    // caller falls back to the script.
    function handle(action) {
@@ -26,7 +26,7 @@ diff -ruN a/services/BrightnessKeys.qml b/services/BrightnessKeys.qml
 diff -ruN a/shell.qml b/shell.qml
 --- a/shell.qml
 +++ b/shell.qml
-@@ -32,7 +32,9 @@
+@@ -34,7 +34,9 @@
    // session environment and is the single source of truth for this checkout.
    property string omarchyPath: Quickshell.env("OMARCHY_PATH")
    readonly property string shellPath: omarchyPath + "/shell"

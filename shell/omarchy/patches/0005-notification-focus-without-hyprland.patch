@@ -1,7 +1,7 @@
 diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
 --- a/plugins/notifications/Service.qml
 +++ b/plugins/notifications/Service.qml
-@@ -949,6 +949,7 @@
+@@ -1038,6 +1038,7 @@
    }
  
    function openWindows() {
@@ -9,7 +9,7 @@ diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qm
      var list = Hyprland.toplevels ? Hyprland.toplevels.values : []
      var out = []
      for (var i = 0; i < list.length; i++) {
-@@ -965,6 +966,28 @@
+@@ -1054,6 +1055,28 @@
      return out
    }
  
@@ -38,7 +38,7 @@ diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qm
    readonly property var browserClasses: /^(chrome|chromium|firefox|zen|brave|edge|vivaldi|helium)/
  
    // Every Chrome window title ends "- Google Chrome"; left on, a google.com
-@@ -1062,6 +1085,7 @@
+@@ -1154,6 +1177,7 @@
    // By address, because a class is not an identity.
    function focusWindow(win) {
      if (!win) return

@@ -1,45 +1,36 @@
 --- a/Ui/OverlayWindow.qml
 +++ b/Ui/OverlayWindow.qml
-@@ -17,6 +17,10 @@
- 
-   property var targetScreen: null
+@@ -36,6 +36,9 @@
    readonly property var targetMonitor: {
+     var candidate = targetScreen
+     if (!candidate) return null
 +    // Without Hyprland there is no monitor object; the screen stands in, and
-+    // contentReady skips the scale check.
-+    if (!Commons.Compositor.hyprland)
-+      return targetScreen ? { name: targetScreen.name } : null
++    // scaleReady trusts the compositor's placement.
++    if (!Commons.Compositor.hyprland) return { name: candidate.name }
      var monitors = Hyprland.monitors.values
      for (var i = 0; i < monitors.length; i++) {
-       if (targetScreen && monitors[i].name === targetScreen.name) return monitors[i]
-@@ -29,7 +33,8 @@
-   // compare in those units to tolerate floating point rounding.
-   readonly property bool contentReady: shown && backingWindowVisible && !!targetScreen
-     && width === targetScreen.width && height === targetScreen.height
--    && !!targetMonitor && Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120)
-+    && !!targetMonitor && (!Commons.Compositor.hyprland
-+      || Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120))
-   property bool contentRevealed: false
- 
-   onContentReadyChanged: {
-@@ -42,8 +47,7 @@
-   }
- 
-   function focusedScreen() {
--    var monitor = Hyprland.focusedMonitor
--    var name = monitor ? String(monitor.name || "") : ""
-+    var name = Commons.Compositor.focusedOutput
-     for (var i = 0; i < Quickshell.screens.length; i++) {
-       if (Quickshell.screens[i].name === name) return Quickshell.screens[i]
+       if (monitors[i].name === candidate.name) return monitors[i]
+@@ -63,9 +66,9 @@
+   // confirmed, focus changes on other monitors (e.g. cursor movement over a
+   // click-through OSD) do not blank the showing overlay. Fractional scale uses
+   // units of 1/120; compare in those units to tolerate floating point rounding.
+-  readonly property bool scaleReady: !!targetMonitor
++  readonly property bool scaleReady: !!targetMonitor && (!Commons.Compositor.hyprland || (true
+     && (focusConfirmed || targetMonitor === Hyprland.focusedMonitor)
+-    && Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120)
++    && Math.round(devicePixelRatio * 120) === Math.round(targetMonitor.scale * 120)))
+   readonly property bool strictReady: geometryReady && scaleReady
+   property bool revealFallbackReady: false
+   readonly property bool contentReady: strictReady || (surfaceReady && revealFallbackReady)
+@@ -128,9 +131,9 @@
+       focusConfirmed = false
+       hasRevealed = false
      }
-@@ -54,9 +58,9 @@
-   // scale can lag behind Qt. Refresh on opening and on scale changes while open.
-   onShownChanged: {
-     targetScreen = shown ? focusedScreen() : null
 -    if (shown) Hyprland.refreshMonitors()
 +    if (shown && Commons.Compositor.hyprland) Hyprland.refreshMonitors()
    }
 -  onDevicePixelRatioChanged: if (shown) Hyprland.refreshMonitors()
 +  onDevicePixelRatioChanged: if (shown && Commons.Compositor.hyprland) Hyprland.refreshMonitors()
  
-   Connections {
-     target: Quickshell
+   // When a monitor disconnects while showing, the compositor closes this layer
+   // surface. Remap once on the next turn so the compositor places it on a live

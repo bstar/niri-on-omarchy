@@ -1,7 +1,7 @@
 diff -ruN a/Ui/PopupCard.qml b/Ui/PopupCard.qml
 --- a/Ui/PopupCard.qml
 +++ b/Ui/PopupCard.qml
-@@ -88,11 +88,17 @@
+@@ -87,11 +87,17 @@
    // grab and we close the popup. Skipped for hover-mode popups so the cursor
    // can move freely between the trigger and the popup.
    HyprlandFocusGrab {
@@ -18,5 +18,5 @@ diff -ruN a/Ui/PopupCard.qml b/Ui/PopupCard.qml
 +  onVisibleChanged: if (!visible && root.open && grabFocus) root.close()
 +
    anchor {
-     id: popupAnchor
      window: anchorItem ? anchorItem.QsWindow.window : null
+     adjustment: PopupAdjustment.Slide
