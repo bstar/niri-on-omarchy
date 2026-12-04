@@ -120,3 +120,16 @@ Testing gotchas:
   the running session.
 - With the real shell running, the nested shell can't register polkit or
   notifications (already owned). Expected; not a niri problem.
+
+## First real login (December 2026)
+
+Logged into niri from SDDM through the session switcher, on two monitors:
+
+- niri started with the shipped config. Named workspaces 1–10 are on the first
+  monitor and 11–20 on the second.
+- `noa-launch-shell` started the shell and recorded the login
+  (`niri-wayland-1.<pid>`), so the login cover lifted.
+- xwayland-satellite, udiskie and the polkit agent all started.
+- On a real output the custom bar shows its full layout, with the clock and
+  status widgets. The workspace section is empty, since it only knows
+  Hyprland (`quickshell.hyprland.ipc: ServerNotFoundError`).
