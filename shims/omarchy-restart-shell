@@ -1,0 +1,54 @@
+#!/bin/bash
+# omarchy-restart-shell for the niri session. Omarchy's own looks for the shell
+# at $OMARCHY_PATH/shell and relaunches it through hyprctl, so under niri it
+# finds nothing to stop, and the running shell, built from the Omarchy that was
+# installed before an update, keeps answering. `omarchy update` restarts the
+# shell before its migrations so they can place new bar widgets; without this
+# they fail with "<widget> is not a known widget".
+#
+# This stops noa-launch-shell and its shell, starts noa-launch-shell again
+# (which rebuilds the patched shell against the installed Omarchy) and waits
+# until it answers. Outside niri, or with Hyprland running, it hands over to
+# Omarchy's command.
+
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${NIRI_SOCKET:-} ]] || ! niri msg version >/dev/null 2>&1; then
+  IFS=: read -ra dirs <<< "$PATH"
+  for d in "${dirs[@]}"; do
+    [[ $(readlink -f "$d") == "$here" ]] && continue
+    [[ -x $d/omarchy-restart-shell ]] && exec "$d/omarchy-restart-shell" "$@"
+  done
+  echo "omarchy-restart-shell: not found" >&2
+  exit 1
+fi
+
+launcher="$here/../bin/noa-launch-shell"
+
+niri_shell_pids() {
+  ps -eo pid=,comm= | while read -r pid comm; do
+    case $comm in
+      noa-launch-shel) echo "$pid" ;;
+      quickshell) grep -qa 'niri-on-omarchy/shell' "/proc/$pid/cmdline" 2>/dev/null && echo "$pid" ;;
+    esac
+  done
+}
+
+pids=$(niri_shell_pids)
+[[ -n $pids ]] && kill $pids 2>/dev/null
+
+deadline=$((SECONDS + 30))
+while (( SECONDS < deadline )) && [[ -n $(niri_shell_pids) ]]; do
+  sleep 0.1
+done
+
+# Spawned by niri, so the shell is not a child of whatever ran this.
+niri msg action spawn -- "$launcher" >/dev/null
+
+deadline=$((SECONDS + 60))
+while (( SECONDS < deadline )); do
+  OMARCHY_SHELL_IPC_TIMEOUT=0.5s omarchy-shell shell ping >/dev/null 2>&1 && exit 0
+  sleep 0.2
+done
+echo "Omarchy shell did not become ready after restart." >&2
+exit 1

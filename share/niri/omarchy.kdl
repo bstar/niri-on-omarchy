@@ -81,7 +81,7 @@ binds {
     Mod+K hotkey-overlay-title="Keybindings" { show-hotkey-overlay; }
 
     // Apps
-    Mod+Return hotkey-overlay-title="Terminal" { spawn "omarchy-launch-terminal"; }
+    Mod+Return hotkey-overlay-title="Terminal" { spawn-sh "\"$HOME/.local/share/niri-on-omarchy/bin/noa-run\" omarchy-launch-terminal"; }
     Mod+Shift+Return hotkey-overlay-title="Browser" { spawn "omarchy-launch-browser"; }
     Mod+Shift+B { spawn "omarchy-launch-browser"; }
     Mod+Shift+Alt+B { spawn "omarchy-launch-browser" "--private"; }

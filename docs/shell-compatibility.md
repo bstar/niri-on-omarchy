@@ -184,5 +184,19 @@ Not covered: monitor scaling (`omarchy-hyprland-monitor-scaling` uses
 shell's rounding and gap sync (`getoption`; the shell's defaults of 0 and 5
 suit niri).
 
+## omarchy-restart-shell stand-in
+
+`omarchy update` restarts the shell before running migrations, so a
+migration can put a newly shipped widget on the bar. Omarchy's
+`omarchy-restart-shell` looks for the shell at `$OMARCHY_PATH/shell` and
+relaunches it through `hyprctl`, so under niri it restarts nothing. The niri
+shell, built from the Omarchy installed before the update, keeps answering,
+and the migration fails with "<widget> is not a known widget".
+`shims/omarchy-restart-shell` stops `noa-launch-shell` and its shell, spawns
+`noa-launch-shell` again through niri (which rebuilds the patched shell against
+the new Omarchy) and waits until it answers. Outside niri it runs Omarchy's.
+The terminal keybind goes through `noa-run`, so an update started from a
+terminal finds it too.
+
 A bar hidden under a fullscreen window needs no help: niri draws fullscreen
 windows above the top layer and gives them its input.
