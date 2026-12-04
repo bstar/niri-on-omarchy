@@ -47,8 +47,11 @@ mkdir -p "$cache"
 work=$(mktemp -d "$cache/.build.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-cp -a "$stock/." "$work/"
-[[ -d $files ]] && cp -a "$files/." "$work/"
+# Plain copies owned by the user: the sources can be read-only (a package in
+# /usr/share), and the copy has to take patches and later removal.
+cp -R --no-preserve=mode,ownership "$stock/." "$work/"
+[[ -d $files ]] && cp -R --no-preserve=mode,ownership "$files/." "$work/"
+chmod -R u+w "$work"
 
 for patch_file in "$patches"/*.patch; do
   [[ -e $patch_file ]] || continue
