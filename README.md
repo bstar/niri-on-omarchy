@@ -29,7 +29,7 @@ and is not endorsed by its maintainers.
 
 | Area | Plan |
 |---|---|
-| Session | A niri entry at the SDDM login screen, chosen with an optional login theme that adds a session switcher to Omarchy's. Autologin keeps going to Hyprland. |
+| Session | An optional Hyprland/niri choice on Omarchy's login screen (greetd since Omarchy 4.6.0, SDDM before). Autologin starts the session you used last. |
 | Keybindings | Generated from Omarchy's binds, with a reviewed collision map. See [docs/keybindings.md](docs/keybindings.md). |
 | Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`. |
 | Shell | The Omarchy Quickshell, plus niri backends for workspaces, windows, monitors and keyboard layout. See [docs/shell-compatibility.md](docs/shell-compatibility.md). |
@@ -56,7 +56,7 @@ From a checkout:
 ```sh
 sudo pacman -S --needed niri xwayland-satellite xdg-desktop-portal-gnome
 git clone https://github.com/bstar/niri-on-omarchy ~/projects/niri-on-omarchy
-~/projects/niri-on-omarchy/bin/noa-install --sddm
+~/projects/niri-on-omarchy/bin/noa-install --login
 ```
 
 Or build the Arch package, which puts the project in
@@ -65,21 +65,31 @@ per-user setup:
 
 ```sh
 cd ~/projects/niri-on-omarchy/packaging/arch && makepkg -si
-noa-install --sddm
+noa-install --login
 ```
 
 `noa-install` is safe to re-run. It links `~/.local/share/niri-on-omarchy` to
 the project, writes a starter `~/.config/niri/config.kdl` and
 `~/.config/xdg-desktop-portal/niri-portals.conf` if you have none, generates
-`~/.config/niri/theme.kdl`, and adds the theme-set hook below. `--sddm` (with
-sudo) installs a copy of Omarchy's login theme that adds a session switcher,
-since Omarchy's has none.
+`~/.config/niri/theme.kdl`, and adds the theme-set hook below. `--login` (with
+sudo) adds a session choice to Omarchy's login screen, which has none.
 
-At the login screen, press Tab (or click the name under the password box) to
-switch between "omarchy" and "niri". SDDM remembers the choice for next time.
+On Omarchy 4.6.0 and later (greetd), that is `noa-login install`: the session
+name shows under the password field, and a click or F2 switches between
+Hyprland and niri. Autologin at boot starts whichever you used last. The login
+screen is Omarchy's own, copied and patched each time it starts
+(`login/greeter.patch`), so it follows Omarchy updates. If an update changes
+the login screen so the patch no longer applies, or niri is uninstalled, you
+get Omarchy's unpatched login screen and Hyprland, never a broken login; the
+reason is in `journalctl -t niri-on-omarchy`. A greetd.service drop-in puts the
+two greetd commands back if `omarchy system login` rewrites
+`/etc/greetd/config.toml`.
+
+On older Omarchy (SDDM) it installs a copy of Omarchy's SDDM theme with a
+session switcher: press Tab or click the name under the password box.
 
 `noa-uninstall` removes the hook, link, cache and the portal file it wrote,
-from a Hyprland session. `--sddm` also puts Omarchy's login theme back and
+from a Hyprland session. `--login` also puts Omarchy's login screen back and
 `--config` deletes `~/.config/niri`. Hyprland's files are never touched, so
 there is nothing to restore there.
 

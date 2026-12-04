@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# Install or remove the session choice on Omarchy's login screen (greetd,
+# Omarchy 4.6.0 and later): Hyprland or niri, under the password field, where
+# a click or F2 switches it. Autologin starts whichever you used last.
+#
+#   sudo noa-login install
+#   sudo noa-login uninstall
+#
+# It copies login/ to /usr/local/share/niri-on-omarchy/login (the greeter user
+# can't read a home directory), adds a greetd.service drop-in that points
+# greetd's two session commands there before each start, and keeps each
+# user's last session in /var/lib/niri-on-omarchy. Omarchy's own files are
+# not touched; uninstalling points greetd back at them.
+
+set -euo pipefail
+
+source_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/login"
+dir=/usr/local/share/niri-on-omarchy/login
+dropin=/etc/systemd/system/greetd.service.d/30-niri-on-omarchy.conf
+state=/var/lib/niri-on-omarchy
+
+if [[ $EUID -ne 0 ]]; then
+  echo "noa-login: run with sudo." >&2
+  exit 1
+fi
+
+case "${1:-}" in
+  install)
+    [[ -f /etc/greetd/config.toml && -x /usr/share/omarchy/default/splash/greeter ]] || {
+      echo "noa-login: this Omarchy doesn't use the greetd login screen; use noa-sddm-theme." >&2
+      exit 1
+    }
+    rm -rf "$dir"
+    install -d -m 755 "$dir"
+    install -m 755 "$source_dir"/noa-greeter "$source_dir"/noa-login-session "$source_dir"/greetd-config "$dir"/
+    install -m 644 "$source_dir"/greeter.patch "$dir"/
+
+    install -d -m 755 "$state" "$state/last-session"
+    # Every login user may record their own last session, and nobody else's.
+    getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }' |
+      while read -r user; do
+        file=$state/last-session/$user
+        [[ -e $file ]] || printf 'hyprland\n' > "$file"
+        chown "$user:" "$file"
+        chmod 644 "$file"
+      done
+
+    install -d -m 755 "${dropin%/*}"
+    cat > "$dropin" <<EOF
+# Added by niri-on-omarchy; remove with: sudo noa-login uninstall
+# Points greetd's login screen and autologin at the Hyprland/niri choice.
+[Service]
+ExecStartPre=-$dir/greetd-config
+EOF
+    chmod 644 "$dropin"
+    systemctl daemon-reload
+    "$dir/greetd-config"
+    echo "Installed. The choice appears on the next login screen; autologin"
+    echo "starts the session you used last (Hyprland until you pick niri)."
+    ;;
+  uninstall)
+    [[ -x $dir/greetd-config ]] && "$dir/greetd-config" --undo
+    rm -f "$dropin"
+    rmdir --ignore-fail-on-non-empty "${dropin%/*}" 2>/dev/null || true
+    systemctl daemon-reload
+    rm -rf "$dir" "$state"
+    rmdir --ignore-fail-on-non-empty /usr/local/share/niri-on-omarchy 2>/dev/null || true
+    echo "Removed. The login screen and autologin are Omarchy's again."
+    ;;
+  *)
+    echo "usage: sudo $(basename "$0") install|uninstall" >&2
+    exit 2
+    ;;
+esac

@@ -19,6 +19,8 @@
 - [ ] Stand-ins: swayidle, wlsunset.
 - [x] Login theme with a session switcher (`bin/noa-sddm-theme`).
 - [ ] Log into niri from SDDM; confirm the Hyprland session is unchanged.
+- [x] Session choice on the greetd login screen of Omarchy 4.6.0 (`bin/noa-login`).
+- [ ] Log into niri from the greetd login screen; check autologin follows the last choice.
 
 ## 2. Generators
 

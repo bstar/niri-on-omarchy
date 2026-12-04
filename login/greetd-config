@@ -1,0 +1,27 @@
+#!/bin/bash
+# Point greetd's login screen and autologin at noa-greeter and
+# noa-login-session, next to this script. Runs as root before every greetd
+# start (a greetd.service drop-in that noa-login installs), because Omarchy's
+# omarchy-system-login rewrites /etc/greetd/config.toml whole. Only the two
+# command lines change; the user and the autologin choice stay Omarchy's.
+#
+#   greetd-config          point them here
+#   greetd-config --undo   point them back at Omarchy's
+
+config=/etc/greetd/config.toml
+stock=/usr/share/omarchy/default/splash
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+[[ -f $config ]] || exit 0
+
+if [[ ${1:-} == --undo ]]; then
+  sed -i \
+    -e "s|^command = \"$here/noa-greeter |command = \"$stock/greeter |" \
+    -e "s|^command = \"$here/noa-login-session last\"\$|command = \"$stock/login-session\"|" \
+    "$config"
+else
+  sed -i \
+    -e "s|^command = \"$stock/greeter |command = \"$here/noa-greeter |" \
+    -e "s|^command = \"$stock/login-session\"\$|command = \"$here/noa-login-session last\"|" \
+    "$config"
+fi

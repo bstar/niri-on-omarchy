@@ -4,8 +4,8 @@
 #
 #   noa-uninstall            remove the hook, link and caches
 #   noa-uninstall --config   also remove ~/.config/niri (asks first)
-#   noa-uninstall --sddm     also remove the login screen session switcher
-#                            (system-wide, with sudo)
+#   noa-uninstall --login    also remove the login screen session choice
+#                            (system-wide, with sudo; --sddm is the old name)
 #
 # Hyprland was never changed, so there is nothing to restore there.
 
@@ -20,7 +20,7 @@ sddm=false
 for arg in "$@"; do
   case $arg in
     --config) remove_config=true ;;
-    --sddm) sddm=true ;;
+    --login|--sddm) sddm=true ;;
     -h|--help) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "noa-uninstall: unknown option $arg" >&2; exit 2 ;;
   esac
@@ -38,13 +38,20 @@ fi
 
 step() { printf '\033[1m%s\033[0m\n' "$*"; }
 
-sddm_installed=false
+bin="$(dirname "$(readlink -f "$0")")"
+greetd_installed=false sddm_installed=false
+[[ -e /etc/systemd/system/greetd.service.d/30-niri-on-omarchy.conf || -d /usr/local/share/niri-on-omarchy/login ]] && greetd_installed=true
 [[ -e /etc/sddm.conf.d/zz-niri-on-omarchy.conf || -d /usr/share/sddm/themes/niri-on-omarchy ]] && sddm_installed=true
 
-# The login theme goes first, while its script is still reachable.
+# The login screen pieces go first, while their scripts are still reachable.
+if $sddm && $greetd_installed; then
+  step "Removing the login screen session choice (sudo)"
+  sudo "$bin/noa-login" uninstall
+  greetd_installed=false
+fi
 if $sddm && $sddm_installed; then
-  step "Removing the login screen session switcher (sudo)"
-  sudo "$(dirname "$(readlink -f "$0")")/noa-sddm-theme" uninstall
+  step "Removing the SDDM login theme (sudo)"
+  sudo "$bin/noa-sddm-theme" uninstall
   sddm_installed=false
 fi
 
@@ -77,6 +84,6 @@ else
 fi
 
 echo
-$sddm_installed && echo "The login screen session switcher is still installed for all users (noa-uninstall --sddm removes it)."
+{ $greetd_installed || $sddm_installed; } && echo "The login screen session choice is still installed for all users (noa-uninstall --login removes it)."
 echo "Done. The niri session still shows at the login screen while the niri"
 echo "package is installed; 'sudo pacman -R niri' removes it."

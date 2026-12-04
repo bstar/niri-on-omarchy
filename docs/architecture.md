@@ -4,8 +4,20 @@ Niri on Omarchy is four layers. Each has one rule about what it may touch.
 
 ## 1. Session and config (this project)
 
-- Installs a niri session alongside Hyprland. SDDM autologin is unchanged.
-- Optional login theme (`sddm/niri-on-omarchy`, installed by
+- Installs a niri session alongside Hyprland.
+- Optional login screen choice on greetd (Omarchy 4.6.0+), installed by
+  `bin/noa-login` into `/usr/local/share/niri-on-omarchy/login` (the greeter
+  user can't read a home directory). `login/noa-greeter` copies Omarchy's
+  `default/splash/ui` into the greeter's runtime dir, applies
+  `login/greeter.patch` and runs Omarchy's greeter script against the copy;
+  on any failure it execs Omarchy's greeter unchanged.
+  `login/noa-login-session` starts Hyprland (Omarchy's `login-session`) or
+  `niri-session` and records the choice in
+  `/var/lib/niri-on-omarchy/last-session/<user>`, which autologin reuses.
+  `login/greetd-config` swaps the two command paths in
+  `/etc/greetd/config.toml` and runs as an `ExecStartPre` drop-in, because
+  `omarchy-system-login` rewrites that file whole.
+- Older login theme for SDDM Omarchy (`sddm/niri-on-omarchy`, installed by
   `bin/noa-sddm-theme`): Omarchy's SDDM theme plus a session switcher. It
   lives in its own theme directory, is selected by
   `/etc/sddm.conf.d/zz-niri-on-omarchy.conf`, and borrows its images from

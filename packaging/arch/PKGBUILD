@@ -8,7 +8,8 @@ arch=(any)
 url="https://github.com/bstar/niri-on-omarchy"
 license=(MIT)
 depends=(niri xwayland-satellite xdg-desktop-portal-gnome gnome-keyring omarchy quickshell python patch)
-optdepends=('sddm: session switcher on the Omarchy login screen (noa-install --sddm)')
+optdepends=('greetd: session choice on the Omarchy login screen (noa-install --login)'
+            'sddm: session choice on the older Omarchy SDDM login screen')
 
 pkgver() {
   cd "$startdir/../.."
@@ -18,7 +19,7 @@ pkgver() {
 package() {
   local src="$startdir/../.." dest="$pkgdir/usr/share/$pkgname"
   install -d "$dest" "$pkgdir/usr/bin"
-  git -C "$src" archive --format=tar HEAD bin shims share shell sddm docs README.md LICENSE \
+  git -C "$src" archive --format=tar HEAD bin shims share shell login sddm docs README.md LICENSE \
     | tar -x -C "$dest"
   for f in "$dest"/bin/noa-*; do
     ln -s "/usr/share/$pkgname/bin/${f##*/}" "$pkgdir/usr/bin/${f##*/}"

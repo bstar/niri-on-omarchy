@@ -1,10 +1,12 @@
 #!/bin/bash
 
 # Set up the niri session for the current user. Run it as yourself, not with
-# sudo; it asks for sudo itself only for the optional login theme.
+# sudo; it asks for sudo itself only for the optional login screen choice.
 #
 #   noa-install              set up (safe to re-run)
-#   noa-install --sddm       also install the login screen session switcher
+#   noa-install --login      also add a Hyprland/niri choice to the login
+#                            screen (greetd: noa-login; older SDDM Omarchy:
+#                            noa-sddm-theme). --sddm is the old name.
 #
 # What it does, and nothing else:
 #   1. links ~/.local/share/niri-on-omarchy to this project (a git checkout
@@ -29,8 +31,8 @@ sddm=false
 
 for arg in "$@"; do
   case $arg in
-    --sddm) sddm=true ;;
-    -h|--help) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --login|--sddm) sddm=true ;;
+    -h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "noa-install: unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -112,10 +114,14 @@ else
 fi
 
 if $sddm; then
-  step "Installing the login screen session switcher (sudo)"
-  sudo "$project/bin/noa-sddm-theme" install
+  step "Installing the login screen session choice (sudo)"
+  if [[ -f /etc/greetd/config.toml ]]; then
+    sudo "$project/bin/noa-login" install
+  else
+    sudo "$project/bin/noa-sddm-theme" install
+  fi
 fi
 
 echo
-echo "Done. Log out and pick \"niri\" at the login screen."
-$sddm || echo "Omarchy's login screen has no session picker; run 'noa-install --sddm' to add one."
+echo "Done. Log out and pick niri at the login screen."
+$sddm || echo "Omarchy's login screen has no session choice; run 'noa-install --login' to add one."

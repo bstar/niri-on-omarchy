@@ -1,0 +1,46 @@
+#!/bin/bash
+# The login screen with a choice of Hyprland or niri. greetd runs it as the
+# greeter user in place of Omarchy's default/splash/greeter (greetd-config
+# points it here), with the same argument: the user to sign in.
+#
+# It copies Omarchy's login screen (default/splash/ui) to the greeter's runtime
+# directory, applies greeter.patch (a session name under the password field;
+# a click or F2 switches it) and runs Omarchy's greeter script and Hyprland
+# config pointed at the copy. Built afresh each time, so it follows Omarchy
+# updates; if the patch no longer applies, or niri is gone, it runs Omarchy's
+# own login screen instead, so signing in always works.
+
+stock=/usr/share/omarchy/default/splash
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+fallback() {
+  logger -t niri-on-omarchy "noa-greeter: $1; using Omarchy's login screen."
+  shift
+  exec "$stock/greeter" "$@"
+}
+
+command -v niri-session >/dev/null || fallback "niri is not installed" "$@"
+
+run="${XDG_RUNTIME_DIR:-}/noa-greeter"
+[[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR ]] || fallback "no runtime directory" "$@"
+rm -rf "$run"
+mkdir -p "$run" || fallback "can't write $run" "$@"
+
+cp -R "$stock/ui" "$run/ui" || fallback "can't copy $stock/ui" "$@"
+patch -s -d "$run/ui" -p1 --no-backup-if-mismatch < "$here/greeter.patch" >/dev/null 2>&1 ||
+  fallback "greeter.patch no longer applies to this Omarchy" "$@"
+
+sed "s|$stock/ui/greeter.qml|$run/ui/greeter.qml|g" "$stock/greeter.lua" > "$run/greeter.lua"
+grep -qF "$run/ui/greeter.qml" "$run/greeter.lua" || fallback "greeter.lua no longer names ui/greeter.qml" "$@"
+
+sed "s|$stock/greeter.lua|$run/greeter.lua|g" "$stock/greeter" > "$run/greeter"
+grep -qF "$run/greeter.lua" "$run/greeter" || fallback "greeter no longer names greeter.lua" "$@"
+
+# The session to preselect: the one noa-login-session last started for them.
+user=${1:-}
+last=""
+[[ -n $user && -r /var/lib/niri-on-omarchy/last-session/$user ]] &&
+  last=$(head -c 32 "/var/lib/niri-on-omarchy/last-session/$user")
+export NOA_LOGIN_DIR="$here" NOA_LAST_SESSION="$last"
+
+exec bash "$run/greeter" "$@"
