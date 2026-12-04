@@ -1,0 +1,206 @@
+#!/usr/bin/python3 -I
+# hyprctl for the niri session: answers the read-only queries Omarchy's
+# scripts and shell plugins make, from `niri msg --json`, so they work under
+# niri unchanged. Only the niri session puts this directory on PATH
+# (noa-launch-shell, noa-run), and with Hyprland running it hands every call
+# to the real hyprctl.
+#
+# Supported:
+#   monitors [all] -j        workspaces -j        activeworkspace -j
+#   clients -j               activewindow -j      devices -j
+#   switchxkblayout <kb> next|prev|<n>
+#   keyword monitor <name>,disable | <name>,<anything else>   (output off/on)
+#   dispatch focuswindow address:0x<id>
+# Anything else fails with exit 1, as it did before this shim existed.
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def real_hyprctl():
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        path = os.path.join(d, "hyprctl")
+        if os.path.realpath(d) != HERE and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not os.environ.get("NIRI_SOCKET"):
+    real = real_hyprctl()
+    if real:
+        os.execv(real, [real] + sys.argv[1:])
+    sys.exit(1)
+
+
+def niri(*args):
+    out = subprocess.run(["niri", "msg", "--json", *args], capture_output=True, text=True, timeout=5)
+    if out.returncode != 0:
+        sys.exit(1)
+    return json.loads(out.stdout)
+
+
+def action(*args):
+    return subprocess.run(["niri", "msg", "action", *args], capture_output=True).returncode
+
+
+def fail(message):
+    print(f"hyprctl (niri-on-omarchy): {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+args = sys.argv[1:]
+as_json = False
+words = []
+for a in args:
+    if a in ("-j", "--json"):
+        as_json = True
+    elif a.startswith("-") and not words:
+        continue  # other flags (-q, -r, --batch...) are ignored
+    else:
+        words.append(a)
+if not words:
+    fail("no command")
+cmd, rest = words[0], words[1:]
+
+
+def workspaces_by_id():
+    return {ws["id"]: ws for ws in niri("workspaces")}
+
+
+def ws_ref(ws):
+    if not ws:
+        return {"id": -1, "name": ""}
+    return {"id": ws["idx"] if ws.get("name") is None else ws["id"], "name": ws.get("name") or str(ws["idx"])}
+
+
+def monitors(include_disabled):
+    outputs = niri("outputs")
+    wss = list(workspaces_by_id().values())
+    focused = next((w["output"] for w in wss if w.get("is_focused")), None)
+    result = []
+    for i, (name, o) in enumerate(sorted(outputs.items())):
+        mode = o["modes"][o["current_mode"]] if o.get("current_mode") is not None else None
+        logical = o.get("logical")
+        if not logical and not include_disabled:
+            continue
+        active = next((w for w in wss if w.get("output") == name and w.get("is_active")), None)
+        result.append({
+            "id": i,
+            "name": name,
+            "description": f'{o.get("make", "")} {o.get("model", "")} {o.get("serial") or ""}'.strip(),
+            "make": o.get("make", ""),
+            "model": o.get("model", ""),
+            "serial": o.get("serial") or "",
+            "width": mode["width"] if mode else 0,
+            "height": mode["height"] if mode else 0,
+            "refreshRate": (mode["refresh_rate"] / 1000) if mode else 0,
+            "x": logical["x"] if logical else 0,
+            "y": logical["y"] if logical else 0,
+            "scale": logical["scale"] if logical else 1.0,
+            "transform": 0,
+            "focused": name == focused,
+            "disabled": not logical,
+            "dpmsStatus": bool(logical),
+            "vrr": bool(o.get("vrr_enabled")),
+            "mirrorOf": "none",
+            "activeWorkspace": ws_ref(active),
+            "specialWorkspace": {"id": 0, "name": ""},
+            "reserved": [0, 0, 0, 0],
+        })
+    return result
+
+
+def clients():
+    wss = workspaces_by_id()
+    outputs = {}
+    result = []
+    for w in niri("windows"):
+        ws = wss.get(w.get("workspace_id"))
+        result.append({
+            "address": hex(w["id"]),
+            "mapped": True,
+            "hidden": False,
+            "at": [0, 0],
+            "size": list(w.get("layout", {}).get("window_size") or [0, 0]),
+            "workspace": ws_ref(ws),
+            "floating": bool(w.get("is_floating")),
+            "monitor": ws.get("output") if ws else None,
+            "class": w.get("app_id") or "",
+            "title": w.get("title") or "",
+            "initialClass": w.get("app_id") or "",
+            "initialTitle": w.get("title") or "",
+            "pid": w.get("pid") or -1,
+            "xwayland": False,
+            "pinned": False,
+            "fullscreen": 0,
+            "fullscreenClient": 0,
+            "focusHistoryID": 0 if w.get("is_focused") else 1,
+            "_focused": bool(w.get("is_focused")),
+        })
+    return result
+
+
+def emit(value):
+    if as_json:
+        print(json.dumps(value))
+    else:
+        print(json.dumps(value, indent=2))
+
+
+if cmd == "monitors":
+    emit(monitors("all" in rest))
+elif cmd == "workspaces":
+    wins = niri("windows")
+    emit([dict(ws_ref(ws), monitor=ws.get("output"),
+               windows=sum(1 for w in wins if w.get("workspace_id") == ws["id"]),
+               hasfullscreen=False)
+          for ws in workspaces_by_id().values()])
+elif cmd == "activeworkspace":
+    ws = next((w for w in workspaces_by_id().values() if w.get("is_focused")), None)
+    emit(dict(ws_ref(ws), monitor=ws.get("output") if ws else None))
+elif cmd == "clients":
+    emit([{k: v for k, v in c.items() if k != "_focused"} for c in clients()])
+elif cmd == "activewindow":
+    c = next((c for c in clients() if c["_focused"]), None)
+    emit({k: v for k, v in c.items() if k != "_focused"} if c else {})
+elif cmd == "devices":
+    layouts = niri("keyboard-layouts")
+    names = layouts.get("names") or []
+    idx = layouts.get("current_idx") or 0
+    emit({
+        "mice": [],
+        "keyboards": [{
+            "address": "0x0",
+            "name": "niri-keyboard",
+            "rules": "", "model": "", "variant": "", "options": "",
+            "layout": ",".join(names),
+            "active_keymap": names[idx] if idx < len(names) else "",
+            "active_layout_index": idx,
+            "capsLock": False, "numLock": False,
+            "main": True,
+        }],
+        "tablets": [], "touch": [], "switches": [],
+    })
+elif cmd == "switchxkblayout" and len(rest) >= 2:
+    target = rest[1]
+    if target not in ("next", "prev") and not target.isdigit():
+        fail(f"unknown layout {target}")
+    sys.exit(action("switch-layout", target))
+elif cmd == "keyword" and len(rest) >= 2 and rest[0] == "monitor":
+    spec = ",".join(rest[1:])
+    name, _, value = spec.partition(",")
+    state = "off" if value.strip() == "disable" else "on"
+    sys.exit(subprocess.run(["niri", "msg", "output", name, state], capture_output=True).returncode)
+elif cmd == "dispatch" and len(rest) >= 2 and rest[0] == "focuswindow" and rest[1].startswith("address:"):
+    try:
+        window = int(rest[1].split(":", 1)[1], 16)
+    except ValueError:
+        fail("bad address")
+    sys.exit(action("focus-window", "--id", str(window)))
+else:
+    fail(f"'{' '.join(words)}' has no niri equivalent")

@@ -29,7 +29,7 @@ before revealing:
 | Plugin | Missing under niri |
 |---|---|
 | bar | Blur sync. Tray menus don't close on an outside click (`HyprlandFocusGrab`). |
-| notifications | Monitor choice falls back to a default. No fullscreen detection. |
+| notifications | Shows on the focused output (patch 0003). No fullscreen detection. Clicking a notification doesn't focus its window. |
 | media | Playback and control work. Its popup and keyboard shortcuts don't. |
 | lock | Uses the standard session-lock protocol, so it should work. Has Hyprland-specific failsafe logic; needs testing. |
 
@@ -150,5 +150,36 @@ load from `/usr/share/omarchy/shell/plugins`; only shared files such as
 |---|---|
 | `files/Commons/Compositor.qml`, `0001-compositor-singleton` | A `Compositor` singleton: which compositor is running, and the focused output (from niri's event stream under niri). |
 | `0002-overlay-without-hyprland` | `OverlayWindow` no longer waits for a Hyprland monitor, so the menus, OSD, clipboard, emoji picker and other overlays show under niri. |
+| `0003-plugins-and-focus-without-hyprland` | Built-in plugins load from the patched copy, so patches reach them. Notifications and the laptop brightness keys use the focused output from `Compositor`. |
 
 Each patch is written to go upstream as is; drop it once it lands.
+
+## hyprctl stand-in
+
+Many Omarchy scripts and shell plugins ask `hyprctl` about monitors, windows
+and keyboards. `shims/hyprctl` answers those from `niri msg --json`, so they
+work under niri unchanged:
+
+| Call | Answered from | Used by |
+| --- | --- | --- |
+| `monitors [all] -j` | `niri msg outputs`, `workspaces` | focused-monitor and brightness scripts, monitor panel |
+| `workspaces -j`, `activeworkspace -j` | `niri msg workspaces` | scripts |
+| `clients -j`, `activewindow -j` | `niri msg windows` (address is `0x` + window id) | launch-or-focus scripts |
+| `devices -j` | `niri msg keyboard-layouts` | keyboard layout widget |
+| `switchxkblayout <kb> next\|prev\|<n>` | `niri msg action switch-layout` | keyboard layout widget |
+| `keyword monitor <name>,disable` / `<name>,...` | `niri msg output <name> off\|on` | monitor panel |
+| `dispatch focuswindow address:0x<id>` | `niri msg action focus-window --id` | scripts |
+
+Everything else exits 1, as it did with no Hyprland running. Only the niri
+session sees the stand-in: `noa-launch-shell` puts `shims/` first on the
+shell's PATH (the bar, menus and everything they start), and niri keybinds
+that run such scripts go through `bin/noa-run`. If `HYPRLAND_INSTANCE_SIGNATURE`
+is set it runs the real `hyprctl`.
+
+Not covered: monitor scaling (`omarchy-hyprland-monitor-scaling` uses
+`hyprctl eval`), night light (hyprsunset), idle (Hyprland events), and the
+shell's rounding and gap sync (`getoption`; the shell's defaults of 0 and 5
+suit niri).
+
+A bar hidden under a fullscreen window needs no help: niri draws fullscreen
+windows above the top layer and gives them its input.

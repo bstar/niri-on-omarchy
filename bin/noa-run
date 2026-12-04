@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# Run a command with this project's hyprctl stand-in on PATH, for niri
+# keybinds that call Omarchy scripts which ask hyprctl about monitors,
+# windows or keyboards. The bar and menus get the same PATH from
+# noa-launch-shell.
+
+shims="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/shims"
+export PATH="$shims:$PATH"
+exec "$@"

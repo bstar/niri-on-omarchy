@@ -88,7 +88,7 @@ binds {
     Mod+Shift+F hotkey-overlay-title="File manager" { spawn "omarchy-launch-nautilus"; }
     Mod+Shift+N hotkey-overlay-title="Editor" { spawn "omarchy-launch-editor"; }
     Mod+Shift+T hotkey-overlay-title="Activity" { spawn "omarchy-launch-tui" "btop"; }
-    Mod+Shift+M { spawn "omarchy-launch-spotify"; }
+    Mod+Shift+M { spawn-sh "\"$HOME/.local/share/niri-on-omarchy/bin/noa-run\" omarchy-launch-spotify"; }
     Mod+Shift+Slash { spawn "omarchy-launch-1password"; }
     Mod+Shift+E hotkey-overlay-title="Email" { spawn "omarchy-launch-webapp" "https://app.hey.com"; }
 
@@ -104,7 +104,7 @@ binds {
     Mod+Shift+Space hotkey-overlay-title="Toggle bar" { spawn "omarchy-toggle-bar"; }
     Mod+Comma { spawn "omarchy-shell" "notifications" "act"; }
     Mod+Shift+Comma { spawn "omarchy-shell" "notifications" "dismissAll"; }
-    Mod+Ctrl+L hotkey-overlay-title="Lock" { spawn "omarchy-system-lock"; }
+    Mod+Ctrl+L hotkey-overlay-title="Lock" { spawn-sh "\"$HOME/.local/share/niri-on-omarchy/bin/noa-run\" omarchy-system-lock"; }
 
     // Screenshots use niri's own tools.
     Print { screenshot; }
@@ -120,8 +120,8 @@ binds {
     XF86AudioPause allow-when-locked=true { spawn "omarchy-shell" "media" "playPause"; }
     XF86AudioNext allow-when-locked=true { spawn "omarchy-shell" "media" "next"; }
     XF86AudioPrev allow-when-locked=true { spawn "omarchy-shell" "media" "previous"; }
-    XF86MonBrightnessUp allow-when-locked=true { spawn "omarchy-brightness-display" "+5%"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "omarchy-brightness-display" "5%-"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "\"$HOME/.local/share/niri-on-omarchy/bin/noa-run\" omarchy-brightness-display +5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "\"$HOME/.local/share/niri-on-omarchy/bin/noa-run\" omarchy-brightness-display 5%-"; }
 
     // Windows
     Mod+W repeat=false { close-window; }

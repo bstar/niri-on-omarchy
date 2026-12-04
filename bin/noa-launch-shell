@@ -29,6 +29,10 @@ export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 # compositor that isn't running.
 unset HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD
 
+# Omarchy's scripts and the shell's plugins ask hyprctl about monitors,
+# windows and keyboards; the stand-in answers them from niri.
+export PATH="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/shims:$PATH"
+
 run_shell() {
   local startup_background shell_dir
   shell_dir=$("$(dirname "$(readlink -f "$0")")/noa-build-shell") || shell_dir="$OMARCHY_PATH/shell"

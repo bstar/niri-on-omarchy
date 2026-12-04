@@ -15,7 +15,8 @@
 - [x] Export a per-login `OMARCHY_SESSION_ID` (`bin/noa-launch-shell`).
 - [x] `niri-portals.conf`.
 - [ ] systemd user units bound to `niri.service`, if any are needed.
-- [ ] Stand-ins: fuzzel, swayosd, swayidle, wlsunset.
+- [x] hyprctl stand-in for Omarchy's read-only queries (monitors, windows, keyboards).
+- [ ] Stand-ins: swayidle, wlsunset.
 - [x] Login theme with a session switcher (`bin/noa-sddm-theme`).
 - [ ] Log into niri from SDDM; confirm the Hyprland session is unchanged.
 

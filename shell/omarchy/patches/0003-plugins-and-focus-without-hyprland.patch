@@ -1,0 +1,39 @@
+diff -ruN a/plugins/notifications/Service.qml b/plugins/notifications/Service.qml
+--- a/plugins/notifications/Service.qml
++++ b/plugins/notifications/Service.qml
+@@ -32,7 +32,7 @@
+   property string deckDisplayName: ""
+   readonly property var displayNames: Quickshell.screens.map(function(screen) { return screen.name })
+   readonly property string focusedDisplayName: {
+-    var name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
++    var name = Commons.Compositor.focusedOutput
+     return displayNames.indexOf(name) >= 0 ? name : (displayNames[0] || "")
+   }
+   readonly property string targetDisplayName: displayNames.indexOf(deckDisplayName) >= 0 ? deckDisplayName : focusedDisplayName
+diff -ruN a/services/BrightnessKeys.qml b/services/BrightnessKeys.qml
+--- a/services/BrightnessKeys.qml
++++ b/services/BrightnessKeys.qml
+@@ -25,8 +25,7 @@
+   // Returns false when the focused display is not one to handle here, so the
+   // caller falls back to the script.
+   function handle(action) {
+-    var monitor = Hyprland.focusedMonitor
+-    var name = monitor ? String(monitor.name || "") : ""
++    var name = Compositor.focusedOutput
+     if (!/^(eDP|LVDS|DSI)-/.test(name) || !device) return false
+     if (action !== "raise" && action !== "lower") return false
+ 
+diff -ruN a/shell.qml b/shell.qml
+--- a/shell.qml
++++ b/shell.qml
+@@ -32,7 +32,9 @@
+   // session environment and is the single source of truth for this checkout.
+   property string omarchyPath: Quickshell.env("OMARCHY_PATH")
+   readonly property string shellPath: omarchyPath + "/shell"
+-  readonly property string firstPartyPluginsDir: shellPath + "/plugins"
++  // niri-on-omarchy: load the built-in plugins from this copy of the shell,
++  // so its patches reach them too.
++  readonly property string firstPartyPluginsDir: decodeURIComponent(Qt.resolvedUrl("plugins").toString().replace(/^file:\/\//, ""))
+   readonly property string defaultsPath: omarchyPath + "/config/omarchy/shell.json"
+   readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
+ 
