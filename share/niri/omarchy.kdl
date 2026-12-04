@@ -61,6 +61,13 @@ window-rule {
     open-maximized-to-edges false
 }
 
+// Cut every window to its own edges. Browsers in the Firefox family paint a
+// pixel or so past their edge (space meant for a GTK frame), which covers
+// part of niri's border and makes it look thinner than other windows'.
+window-rule {
+    clip-to-geometry true
+}
+
 prefer-no-csd
 
 hotkey-overlay {
