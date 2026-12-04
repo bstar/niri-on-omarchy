@@ -1,0 +1,92 @@
+#!/bin/bash
+
+# Start the Omarchy shell under niri, the way omarchy-launch-shell does under
+# Hyprland, with two differences:
+#
+# - It sets OMARCHY_SESSION_ID. The shell's login cover only lifts once a login
+#   has been recorded, and it records one by OMARCHY_SESSION_ID, falling back
+#   to HYPRLAND_INSTANCE_SIGNATURE. Under niri neither is set, so without this
+#   the desktop stays black behind the cover.
+# - It checks that the compositor is alive with `niri msg`, not hyprctl.
+
+set -u
+
+if [[ -z ${NIRI_SOCKET:-} ]]; then
+  echo "noa-launch-shell: NIRI_SOCKET is not set; run this from a niri session." >&2
+  exit 1
+fi
+
+# One ID per niri process: the socket name carries niri's pid, so a new login
+# gets a new ID and a shell restart in the same login keeps it.
+socket_name=${NIRI_SOCKET##*/}
+export OMARCHY_SESSION_ID="niri-${socket_name#niri.}"
+export OMARCHY_SESSION_ID="${OMARCHY_SESSION_ID%.sock}"
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+
+# A Hyprland signature leaking in from elsewhere would point the shell at a
+# compositor that isn't running.
+unset HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD
+
+run_shell() {
+  local startup_background
+  startup_background=$(readlink -f "$HOME/.local/state/omarchy/current/background" 2>/dev/null)
+  OMARCHY_STARTUP_BACKGROUND="$startup_background" QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 \
+    systemd-cat -t omarchy-shell -- quickshell -n -p "$OMARCHY_PATH/shell" &
+  shell_pid=$!
+
+  local status
+  while true; do
+    wait "$shell_pid"
+    status=$?
+    kill -0 "$shell_pid" 2>/dev/null || break
+  done
+
+  shell_pid=""
+  return $status
+}
+
+compositor_alive() {
+  local attempt
+  for attempt in 1 2 3; do
+    niri msg version >/dev/null 2>&1 && return 0
+    (( attempt < 3 )) && sleep 0.5
+  done
+  return 1
+}
+
+terminating=0
+shell_pid=""
+
+stop() {
+  terminating=1
+  [[ -n $shell_pid ]] && kill -TERM "$shell_pid" 2>/dev/null
+  return 0
+}
+trap stop HUP INT TERM
+
+attempts=0
+window_started=$SECONDS
+
+while true; do
+  (( terminating )) && exit 0
+
+  run_shell
+  status=$?
+
+  (( terminating )) && exit 0
+  (( status == 0 )) && exit 0
+  compositor_alive || exit 0
+
+  if (( SECONDS - window_started > 60 )); then
+    attempts=0
+    window_started=$SECONDS
+  fi
+
+  if (( ++attempts > 5 )); then
+    logger -t omarchy-shell "Giving up on the Omarchy shell after $attempts relaunches in under a minute."
+    exit 1
+  fi
+
+  logger -t omarchy-shell "Omarchy shell exited with status $status; relaunching."
+  sleep 1
+done
