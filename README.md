@@ -29,7 +29,7 @@ and is not endorsed by its maintainers.
 
 | Area | Plan |
 |---|---|
-| Session | A niri entry at the SDDM login screen. Autologin keeps going to Hyprland. |
+| Session | A niri entry at the SDDM login screen, chosen with an optional login theme that adds a session switcher to Omarchy's. Autologin keeps going to Hyprland. |
 | Keybindings | Generated from Omarchy's binds, with a reviewed collision map. See [docs/keybindings.md](docs/keybindings.md). |
 | Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`. |
 | Shell | The Omarchy Quickshell, plus niri backends for workspaces, windows, monitors and keyboard layout. See [docs/shell-compatibility.md](docs/shell-compatibility.md). |
@@ -74,4 +74,14 @@ default=gnome;gtk
 org.freedesktop.impl.portal.Secret=gnome-keyring
 ```
 
-Pick "niri" in SDDM. Hyprland's files are never touched.
+Omarchy's login screen has no session picker, so install this project's
+copy of it, which adds one:
+
+```bash
+sudo ~/.local/share/niri-on-omarchy/bin/noa-sddm-theme install
+```
+
+At the login screen, press Tab (or click the name under the password box) to
+switch between "omarchy" and "niri". SDDM remembers the choice for next time.
+`sudo noa-sddm-theme uninstall` puts Omarchy's theme back. Hyprland's files
+are never touched.

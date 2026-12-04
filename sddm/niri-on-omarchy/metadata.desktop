@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Niri on Omarchy
+Description=Omarchy's login theme plus a session switcher (Tab), from Niri on Omarchy
+Author=Niri on Omarchy
+Type=sddm-theme
+Version=0.1
+QtVersion=6
+MainScript=Main.qml
+ConfigFile=theme.conf

@@ -5,6 +5,13 @@ Niri on Omarchy is four layers. Each has one rule about what it may touch.
 ## 1. Session and config (this project)
 
 - Installs a niri session alongside Hyprland. SDDM autologin is unchanged.
+- Optional login theme (`sddm/niri-on-omarchy`, installed by
+  `bin/noa-sddm-theme`): Omarchy's SDDM theme plus a session switcher. It
+  lives in its own theme directory, is selected by
+  `/etc/sddm.conf.d/zz-niri-on-omarchy.conf`, and borrows its images from
+  Omarchy's theme, so Omarchy's package files stay untouched.
+  Omarchy's sessions are found by role (`file`, `name`), because SDDM's
+  session model doesn't answer Qt's DisplayRole.
 - Owns only niri-specific paths:
   - `~/.config/niri/`
   - `~/.config/xdg-desktop-portal/niri-portals.conf` (never a plain `portals.conf`, which would also apply to Hyprland)

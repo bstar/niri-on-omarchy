@@ -1,0 +1,48 @@
+#!/bin/bash
+
+# Install or remove the Niri on Omarchy login theme: Omarchy's SDDM theme plus
+# a session switcher (Tab, or click the name under the password box).
+#
+#   sudo noa-sddm-theme install
+#   sudo noa-sddm-theme uninstall
+#
+# It copies the theme to /usr/share/sddm/themes/niri-on-omarchy (SDDM can't
+# read a home directory) and selects it with a drop-in that sorts after
+# Omarchy's 10-theme.conf. Nothing of Omarchy's is touched: the theme loads
+# its logo and lock icon from Omarchy's own theme directory, and uninstalling
+# removes only those two paths, so Omarchy's theme is back in charge.
+
+set -euo pipefail
+
+name=niri-on-omarchy
+source_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/sddm/$name"
+theme_dir=/usr/share/sddm/themes/$name
+dropin=/etc/sddm.conf.d/zz-$name.conf
+
+if [[ $EUID -ne 0 ]]; then
+  echo "noa-sddm-theme: run with sudo." >&2
+  exit 1
+fi
+
+case "${1:-}" in
+  install)
+    [[ -f $source_dir/Main.qml ]] || { echo "noa-sddm-theme: no theme at $source_dir" >&2; exit 1; }
+    [[ -d /usr/share/sddm/themes/omarchy ]] || echo "noa-sddm-theme: warning: Omarchy's SDDM theme is missing; the logo won't show." >&2
+    rm -rf "$theme_dir"
+    install -d -m 755 "$theme_dir"
+    install -m 644 "$source_dir"/* "$theme_dir"/
+    install -d -m 755 /etc/sddm.conf.d
+    printf '# Added by niri-on-omarchy; remove with: sudo noa-sddm-theme uninstall\n[Theme]\nCurrent=%s\n' "$name" > "$dropin"
+    chmod 644 "$dropin"
+    echo "Installed. The switcher appears at the next login screen."
+    ;;
+  uninstall)
+    rm -rf "$theme_dir"
+    rm -f "$dropin"
+    echo "Removed. SDDM is back on Omarchy's theme."
+    ;;
+  *)
+    echo "usage: sudo $(basename "$0") install|uninstall" >&2
+    exit 2
+    ;;
+esac

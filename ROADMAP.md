@@ -16,6 +16,7 @@
 - [x] `niri-portals.conf`.
 - [ ] systemd user units bound to `niri.service`, if any are needed.
 - [ ] Stand-ins: fuzzel, swayosd, swayidle, wlsunset.
+- [x] Login theme with a session switcher (`bin/noa-sddm-theme`).
 - [ ] Log into niri from SDDM; confirm the Hyprland session is unchanged.
 
 ## 2. Generators
@@ -28,7 +29,10 @@
 - [ ] Compositor service with Hyprland and niri backends.
 - [ ] Port a workspace widget to it.
 - [ ] Ask the Omarchy maintainers about non-Hyprland seams.
-- [ ] Upstream PRs: overlay fallback, popup dismissal fallback.
+- [ ] Upstream PRs: overlay fallback, popup dismissal fallback, a session
+      switcher in Omarchy's SDDM theme (its `sessionIndex` asks the session
+      model for DisplayRole, which SDDM doesn't provide, so it never finds
+      the uwsm session and falls back to the last one used).
 
 ## 4. Release
 
