@@ -1,0 +1,4 @@
+# makepkg output when building in place
+/src/
+/pkg/
+*.pkg.tar.*

@@ -1,0 +1,27 @@
+# Build from a checkout: cd packaging/arch && makepkg -si
+# Each user then runs `noa-install` once (it never touches Hyprland).
+pkgname=niri-on-omarchy
+pkgver=r17.16610e7
+pkgrel=1
+pkgdesc="A niri session next to Hyprland on Omarchy, sharing its shell, menus and themes"
+arch=(any)
+url="https://github.com/bstar/niri-on-omarchy"
+license=(MIT)
+depends=(niri xwayland-satellite xdg-desktop-portal-gnome gnome-keyring omarchy quickshell python patch)
+optdepends=('sddm: session switcher on the Omarchy login screen (noa-install --sddm)')
+
+pkgver() {
+  cd "$startdir/../.."
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  local src="$startdir/../.." dest="$pkgdir/usr/share/$pkgname"
+  install -d "$dest" "$pkgdir/usr/bin"
+  git -C "$src" archive --format=tar HEAD bin shims share shell sddm docs README.md LICENSE \
+    | tar -x -C "$dest"
+  for f in "$dest"/bin/noa-*; do
+    ln -s "/usr/share/$pkgname/bin/${f##*/}" "$pkgdir/usr/bin/${f##*/}"
+  done
+  install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
