@@ -1,0 +1,50 @@
+# Niri on Omarchy
+
+Run the [niri](https://github.com/YaLTeR/niri) scrollable-tiling compositor as a
+second session on a stock [Omarchy](https://omarchy.org) install, with the
+Omarchy shell, themes and keybindings carried over.
+
+> Status: early planning. Nothing here is installable yet.
+
+Niri on Omarchy is an independent community add-on. It is not part of Omarchy
+and is not endorsed by its maintainers.
+
+## Principles
+
+1. **Hyprland is never touched.** The stock Omarchy Hyprland session must
+   behave exactly as it does without this add-on installed. Nothing here
+   writes to `~/.config/hypr`, Omarchy-owned files, or `/usr/share/omarchy`.
+2. **An add-on, not a fork.** Omarchy updates normally. This project follows
+   only Omarchy's public surfaces: theme files, `omarchy` commands, hooks and
+   the shell's IPC.
+3. **Generated, not copied.** The niri keybindings and colors are generated
+   from Omarchy's own bind and theme definitions, so they track Omarchy
+   updates instead of drifting.
+4. **Small seams upstream.** The changes the Omarchy shell needs to run
+   outside Hyprland are kept small, safe on Hyprland, and offered upstream.
+   Everything niri-specific stays in this project.
+5. **Official packages only.** Dependencies come from the Arch repositories.
+
+## Scope
+
+| Area | Plan |
+|---|---|
+| Session | A niri entry at the SDDM login screen. Autologin keeps going to Hyprland. |
+| Keybindings | Generated from Omarchy's binds, with a reviewed collision map. See [docs/keybindings.md](docs/keybindings.md). |
+| Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`. |
+| Shell | The Omarchy Quickshell, plus niri backends for workspaces, windows, monitors and keyboard layout. See [docs/shell-compatibility.md](docs/shell-compatibility.md). |
+| Stand-ins | Until the upstream shell fixes land: fuzzel, swayosd, swayidle, wlsunset. |
+| X11 apps | `xwayland-satellite`, which niri starts automatically. |
+| Portals | `xdg-desktop-portal-gnome`, configured for the niri session only. |
+
+## Documents
+
+- [Architecture](docs/architecture.md): the layers and the rules each one follows.
+- [Shell compatibility](docs/shell-compatibility.md): what in the Omarchy shell works under niri today.
+- [Keybindings](docs/keybindings.md): the collision map between Omarchy and niri.
+- [Prior art](docs/prior-art.md): earlier niri-on-Omarchy work.
+- [Roadmap](ROADMAP.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

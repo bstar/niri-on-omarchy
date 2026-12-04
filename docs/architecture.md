@@ -1,0 +1,62 @@
+# Architecture
+
+Niri on Omarchy is four layers. Each has one rule about what it may touch.
+
+## 1. Session and config (this project)
+
+- Installs a niri session alongside Hyprland. SDDM autologin is unchanged.
+- Owns only niri-specific paths:
+  - `~/.config/niri/`
+  - `~/.config/xdg-desktop-portal/niri-portals.conf` (never a plain `portals.conf`, which would also apply to Hyprland)
+  - systemd user units tied to `niri.service`, never to `graphical-session.target`
+- Environment variables go in niri's `environment {}` block, never in
+  `~/.config/environment.d`, which applies to every session.
+
+## 2. Generators (this project)
+
+- **Bind translator.** Reads Omarchy's Lua binds (`o.bind("SUPER + D", "Apps
+  menu", ...)`) and emits niri `binds {}` entries through a mapping table.
+  Binds with no niri meaning are skipped and reported.
+- **Theme sync.** An Omarchy `theme-set` hook renders niri colors (focus ring,
+  border, overview backdrop) from the current theme. It validates the result
+  with `niri validate` before installing it.
+
+## 3. Compositor backends for the shell (this project)
+
+A small service that answers the questions shell widgets ask a compositor:
+
+- workspaces, and which one is focused
+- windows, and which one is active
+- monitors and their scale
+- keyboard layouts
+
+The Hyprland backend is the shell's current behavior, unchanged. The niri
+backend reads `niri msg --json event-stream` and calls `niri msg action`.
+
+## 4. Upstream seams (Omarchy shell, offered as PRs)
+
+These are the minimum changes that let the stock shell run outside Hyprland.
+Each one is a no-op on Hyprland:
+
+- `Ui/OverlayWindow.qml`: when Hyprland reports no monitor, fall back to the
+  Qt screen, instead of never revealing. This currently hides the menu, OSD,
+  clipboard, emoji and image pickers, app grid, reminders and Wi-Fi QR.
+- `Ui/PopupCard.qml`: a click-outside dismissal fallback when
+  `HyprlandFocusGrab` is unavailable.
+- Shortcuts: niri binds call the shell's existing IPC (`qs ipc call ...`), so
+  no shell change may be needed. To confirm.
+
+Before building anything larger, ask the Omarchy maintainers whether
+non-Hyprland support is welcome.
+
+## Development and testing
+
+- Never develop against `/usr/share/omarchy`. Work in a clone of
+  `omacom/omarchy`.
+- Don't use `omarchy dev link` to test niri work. It repoints the whole
+  system, Hyprland included, and reboots. Instead, the niri session sets
+  `OMARCHY_PATH` to the checkout and starts that checkout's shell, while
+  Hyprland keeps the packaged Omarchy.
+- For quick iterations, run niri nested as a window inside Hyprland.
+- Before an upstream PR, run Omarchy's `./test/all` and check the change on
+  Hyprland.
