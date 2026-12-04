@@ -50,3 +50,31 @@ bind translator's mapping table.
 
 Super+H, Super+L (the user had unbound Super+L in Hyprland),
 Super+Shift+H/J/K/L, Super+R, Super+[ and ], and the Ctrl+Alt+arrow MPD keys.
+
+## What the shipped config does
+
+`share/niri/omarchy.kdl` (shared defaults) follows Omarchy where niri has a
+matching action:
+
+- Mod+K opens niri's hotkey overlay, the closest thing to Omarchy's
+  keybindings menu (which reads `hyprctl binds`).
+- Mod+O toggles niri's overview. In Omarchy it pops a window out, which has
+  no niri equivalent.
+- Mod+M and Mod+Alt+F maximize the column; Mod+T toggles floating.
+- Print, Ctrl+Print and Alt+Print use niri's own screenshot actions.
+- Menus and panels (Mod+Space, Mod+Escape, Mod+Ctrl+V ...) are bound to the
+  shell's IPC, so they start working once the overlay fix is in.
+- Quit is Mod+Ctrl+Shift+E.
+
+One user's overrides (`~/.config/niri/config.kdl`) bring back the old niri
+navigation: Mod+H/J/K/L focus, Mod+Shift+H/J/K/L move, Mod+Grave previous
+workspace. Since that takes Mod+K, the hotkey overlay moves to Mod+F1.
+
+Not carried over:
+
+- Scratchpad and Quake console (Mod+S, Mod+Grave): niri has no special
+  workspaces.
+- Push-to-talk on key release (Super+F9 for voxtype): niri binds have no
+  release action.
+- Alt+Tab window cycling: no niri action yet.
+- The old MPD keys (Ctrl+Alt+arrows): `mpc` isn't installed.

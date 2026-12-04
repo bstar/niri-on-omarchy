@@ -90,6 +90,15 @@ Confirmed:
 - Possible upstream nicety: a timeout on the startup cover, so a missing
   session ID can't blank the desktop.
 
+- `bin/noa-launch-shell` starts the shell with that session ID (derived from
+  niri's socket, so one per login) and supervises it with `niri msg` instead
+  of `hyprctl`. Confirmed nested with a real user config: no cover, and all
+  twenty named workspaces created.
+- A third-party bar can have its own monitor checks. A bar can show its full
+  layout only on one named output, so a nested window
+  (output `winit`) can't show it. Third-party plugins have to be checked in
+  a real login.
+
 Testing gotchas:
 
 - The shell reads `$HOME/.config/omarchy`, not `$XDG_CONFIG_HOME`
@@ -103,5 +112,11 @@ Testing gotchas:
 - Keep the nested niri window on a visible Hyprland workspace. On a hidden
   one it stops rendering, Hyprland reports it as not responding, and
   `niri msg action screenshot-screen` hangs.
+- The shell records each login in
+  `~/.local/state/omarchy/background-intro.session-id`. A nested test with
+  the real `HOME` overwrites it; back it up and restore it afterwards.
+- Leave `autostart.kdl` out of nested test configs. Its
+  `dbus-update-activation-environment` would push the nested display into
+  the running session.
 - With the real shell running, the nested shell can't register polkit or
   notifications (already owned). Expected; not a niri problem.

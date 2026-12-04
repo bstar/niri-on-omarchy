@@ -9,10 +9,12 @@
 
 ## 1. Usable session
 
-- [ ] Hand-written `config.kdl` from the [keybinding map](docs/keybindings.md),
+- [x] Shared defaults (`share/niri/omarchy.kdl`, `autostart.kdl`) and a
+      personal `config.kdl` from the [keybinding map](docs/keybindings.md),
       with named workspaces tied to monitors.
-- [ ] Export a per-login `OMARCHY_SESSION_ID` (else the login cover never lifts).
-- [ ] `niri-portals.conf`, and systemd user units bound to `niri.service`.
+- [x] Export a per-login `OMARCHY_SESSION_ID` (`bin/noa-launch-shell`).
+- [x] `niri-portals.conf`.
+- [ ] systemd user units bound to `niri.service`, if any are needed.
 - [ ] Stand-ins: fuzzel, swayosd, swayidle, wlsunset.
 - [ ] Log into niri from SDDM; confirm the Hyprland session is unchanged.
 

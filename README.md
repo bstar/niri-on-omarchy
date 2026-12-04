@@ -48,3 +48,30 @@ and is not endorsed by its maintainers.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Try it
+
+Early days; expect rough edges.
+
+```sh
+sudo pacman -S niri xwayland-satellite xdg-desktop-portal-gnome
+git clone https://github.com/bstar/niri-on-omarchy ~/projects/niri-on-omarchy
+ln -s ~/projects/niri-on-omarchy ~/.local/share/niri-on-omarchy
+```
+
+Then start `~/.config/niri/config.kdl` with:
+
+```kdl
+include "/home/YOU/.local/share/niri-on-omarchy/share/niri/omarchy.kdl"
+include "/home/YOU/.local/share/niri-on-omarchy/share/niri/autostart.kdl"
+```
+
+and add `~/.config/xdg-desktop-portal/niri-portals.conf`:
+
+```ini
+[preferred]
+default=gnome;gtk
+org.freedesktop.impl.portal.Secret=gnome-keyring
+```
+
+Pick "niri" in SDDM. Hyprland's files are never touched.
