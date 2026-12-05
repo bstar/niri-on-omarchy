@@ -51,10 +51,15 @@ Item {
     return !!ws && !!workspaces[ws.id] && workspaces[ws.id].is_active
   }
 
+  // `niri msg action focus-workspace` reads a numeric argument as an index on
+  // the focused monitor, never as a name or id, so a workspace named "14" on
+  // the second monitor can't be reached by name. Focus its monitor, then pick
+  // it by its index there.
   function focus(ws) {
     if (!ws) return
-    var ref = ws.name !== null ? ws.name : String(ws.id)
-    Quickshell.execDetached(["niri", "msg", "action", "focus-workspace", ref])
+    Quickshell.execDetached(["sh", "-c",
+      'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"',
+      "sh", ws.output, String(ws.idx)])
   }
 
   function handle(line) {
