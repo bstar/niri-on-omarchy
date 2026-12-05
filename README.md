@@ -4,7 +4,13 @@ Run the [niri](https://github.com/YaLTeR/niri) scrollable-tiling compositor as a
 second session on a stock [Omarchy](https://omarchy.org) install, with the
 Omarchy shell, themes and keybindings carried over.
 
-> Status: early, but usable day to day. Expect rough edges.
+> [!WARNING]
+> **Experimental.** This is a personal project, used day to day on one
+> machine. It patches the Omarchy shell and replaces the login screen, so an
+> Omarchy update can break it at any time. When that happens, the login
+> screen and the shell fall back to Omarchy's own, and `noa-doctor` shows what
+> broke. Use it at your own risk, keep Hyprland as your fallback session, and
+> expect rough edges and breaking changes without notice.
 
 Niri on Omarchy is an independent community add-on. It is not part of Omarchy
 and is not endorsed by its maintainers.
