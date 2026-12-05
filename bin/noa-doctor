@@ -6,7 +6,8 @@
 #   noa-doctor --accept   run, then record the current state as the baseline
 #                         that "changed since last accepted" checks compare to
 #
-# Run it after `omarchy update`. A WARN names something to look at, not
+# Checks of your own go in ~/.config/niri-on-omarchy/doctor.d (see the end of
+# this file). Run it after `omarchy update`. A WARN names something to look at, not
 # necessarily a fault: an upstream command a shim replaces has changed, an
 # Omarchy command now uses hyprctl in a new way, a watched config file was
 # rewritten. Accept once you've looked.
@@ -227,6 +228,34 @@ if [[ -f $baseline ]]; then
   else ok "watched config files unchanged since the baseline"; fi
 fi
 
+
+# Machine-specific checks that don't belong in this project: each executable
+# in doctor.d prints lines "OK|WARN|FAIL <message>"; other lines are details.
+local_checks="${XDG_CONFIG_HOME:-$HOME/.config}/niri-on-omarchy/doctor.d"
+if compgen -G "$local_checks/*" >/dev/null; then
+  for check in "$local_checks"/*; do
+    [[ -f $check && -x $check ]] || continue
+    section "Local: $(basename "$check")"
+    kind="" message="" details=()
+    flush() {
+      case $kind in
+        OK) ok "$message" ;;
+        WARN) warn "$message" "${details[@]}" ;;
+        FAIL) fail "$message" "${details[@]}" ;;
+      esac
+      kind="" message="" details=()
+    }
+    while IFS= read -r line; do
+      if [[ $line =~ ^(OK|WARN|FAIL)\ (.*)$ ]]; then
+        flush
+        kind=${BASH_REMATCH[1]} message=${BASH_REMATCH[2]}
+      elif [[ -n $line ]]; then
+        details+=("$(sed 's/^ *//' <<< "$line")")
+      fi
+    done < <(timeout 20 "$check" 2>&1 || echo "FAIL $(basename "$check") exited with an error")
+    flush
+  done
+fi
 
 if $accept; then
   mkdir -p "$state"
