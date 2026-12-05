@@ -1,0 +1,44 @@
+#!/bin/bash
+# omarchy-system for the niri session. Omarchy's logout closes windows through
+# hyprctl and ends the session with `uwsm stop`; niri is not started by uwsm
+# (noa-login-session runs niri-session), so uwsm answers "Compositor is not
+# running" and nothing happens.
+#
+# Under niri, logout closes every window, waits up to 2 seconds for them to go
+# (Omarchy's own bound), then quits niri, which ends niri-session and the login
+# session. Reboot, shutdown and firmware, and everything outside niri, are
+# handed to Omarchy's command.
+
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+if [[ ${1:-} != logout || -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${NIRI_SOCKET:-} ]] ||
+  ! niri msg version >/dev/null 2>&1; then
+  IFS=: read -ra dirs <<< "$PATH"
+  for d in "${dirs[@]}"; do
+    [[ $(readlink -f "$d") == "$here" ]] && continue
+    [[ -x $d/omarchy-system ]] && exec "$d/omarchy-system" "$@"
+  done
+  echo "omarchy-system: not found" >&2
+  exit 1
+fi
+
+window_ids() {
+  niri msg --json windows 2>/dev/null | python3 -c '
+import json, sys
+for w in json.load(sys.stdin):
+    print(w["id"])
+' 2>/dev/null
+}
+
+for id in $(window_ids); do
+  niri msg action close-window --id "$id" >/dev/null 2>&1
+done
+deadline=$((SECONDS + 2))
+while [[ -n $(window_ids) ]] && ((SECONDS < deadline)); do
+  sleep 0.1
+done
+
+[[ ${NOA_DRY_RUN:-} == 1 ]] && { echo "would quit niri"; exit 0; }
+# niri exits before it answers, so the request reports a closed socket.
+niri msg action quit --skip-confirmation >/dev/null 2>&1
+exit 0
