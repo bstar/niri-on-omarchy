@@ -2,7 +2,7 @@
 
 # Undo noa-install for the current user.
 #
-#   noa-uninstall            remove the hook, link and caches
+#   noa-uninstall            remove the hooks, link and caches
 #   noa-uninstall --config   also remove ~/.config/niri (asks first)
 #   noa-uninstall --login    also remove the login screen session choice
 #                            (system-wide, with sudo; --sddm is the old name)
@@ -13,6 +13,7 @@ set -euo pipefail
 
 link="$HOME/.local/share/niri-on-omarchy"
 hook="$HOME/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy"
+update_hook="$HOME/.config/omarchy/hooks/post-update.d/90-noa-doctor"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/niri-on-omarchy"
 remove_config=false
 sddm=false
@@ -57,6 +58,8 @@ fi
 
 step "Removing the theme-set hook"
 rm -f "$hook"
+step "Removing the post-update hook"
+rm -f "$update_hook"
 
 step "Removing the shell cache"
 rm -rf "$cache"

@@ -14,7 +14,8 @@
 #      piece refers to
 #   2. writes ~/.config/niri/config.kdl from a starter, only if there is none
 #   3. writes ~/.config/niri/theme.kdl from the current Omarchy theme
-#   4. adds the theme-set hook that keeps niri's colors in step with Omarchy
+#   4. adds the theme-set hook that keeps niri's colors in step with Omarchy,
+#      and a post-update hook that runs noa-doctor after `omarchy update`
 #   5. writes ~/.config/xdg-desktop-portal/niri-portals.conf, only if there is
 #      none (only the niri session reads it)
 #
@@ -27,6 +28,7 @@ project="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 link="$HOME/.local/share/niri-on-omarchy"
 niri_dir="$HOME/.config/niri"
 hook="$HOME/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy"
+update_hook="$HOME/.config/omarchy/hooks/post-update.d/90-noa-doctor"
 sddm=false
 
 for arg in "$@"; do
@@ -98,6 +100,8 @@ cat > "$hook" <<'EOF'
 exec "$HOME/.local/share/niri-on-omarchy/bin/noa-theme-sync"
 EOF
 chmod +x "$hook"
+step "Adding the post-update hook (noa-doctor)"
+install -Dm755 "$project/share/omarchy-hooks/post-update-noa-doctor" "$update_hook"
 
 # 5. Portals for screen sharing, file pickers and secrets under niri.
 portals="$HOME/.config/xdg-desktop-portal/niri-portals.conf"

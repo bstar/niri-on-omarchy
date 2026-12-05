@@ -1,0 +1,14 @@
+#!/bin/bash
+# Added by niri-on-omarchy (noa-uninstall removes it): check what this update
+# may have broken in the niri setup (noa-doctor).
+# Prints the report into the update output; notifies only if it found something.
+report=$("$HOME/.local/share/niri-on-omarchy/bin/noa-doctor" 2>&1)
+status=$?
+echo "$report"
+summary=$(tail -1 <<< "$report")
+if [[ $status -ne 0 ]]; then
+  omarchy-notification-send -u critical "niri setup: update broke something" "$summary. Run noa-doctor in a terminal."
+elif ! grep -q '0 WARN' <<< "$summary"; then
+  omarchy-notification-send -u normal "niri setup: check after update" "$summary. Run noa-doctor, then noa-doctor --accept."
+fi
+exit 0
