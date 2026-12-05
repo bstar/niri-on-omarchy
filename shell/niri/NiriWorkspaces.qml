@@ -54,8 +54,9 @@ Item {
   // `niri msg action focus-workspace` reads a numeric argument as an index on
   // the focused monitor, never as a name or id, so a workspace named "14" on
   // the second monitor can't be reached by name. Focus its monitor, then pick
-  // it by its index there.
-  function focus(ws) {
+  // it by its index there. (Not named focus: that is every Item's own
+  // property and would hide the function.)
+  function focusWorkspace(ws) {
     if (!ws) return
     Quickshell.execDetached(["sh", "-c",
       'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"',
