@@ -93,6 +93,24 @@ from a Hyprland session. `--login` also puts Omarchy's login screen back and
 `--config` deletes `~/.config/niri`. Hyprland's files are never touched, so
 there is nothing to restore there.
 
+### After an Omarchy update
+
+Run `noa-doctor`. It changes nothing and checks that:
+- the shell patches and the login screen patch still apply;
+- the patched shell is the one running, without QML errors;
+- greetd still starts this project's login screen and session;
+- the niri config validates;
+- no Omarchy command has hit a Hyprland call the shims can't translate.
+
+Against a baseline, it also reports:
+- upstream commands that a shim replaces and that have changed;
+- Omarchy commands that newly use `hyprctl` or `uwsm`;
+- watched config files that something rewrote.
+
+Once you've looked at what it reports, `noa-doctor --accept` records the
+current state as the new baseline. To watch more files, list them in
+`~/.local/state/niri-on-omarchy/doctor/watch`.
+
 ### Theme colors
 
 `noa-install` adds a hook,

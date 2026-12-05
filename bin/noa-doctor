@@ -1,0 +1,237 @@
+#!/bin/bash
+# Check what an Omarchy update (or anything else) may have broken in this
+# setup. Read-only: it changes nothing but its own baseline.
+#
+#   noa-doctor            run every check; exit 1 if any FAIL
+#   noa-doctor --accept   run, then record the current state as the baseline
+#                         that "changed since last accepted" checks compare to
+#
+# Run it after `omarchy update`. A WARN names something to look at, not
+# necessarily a fault: an upstream command a shim replaces has changed, an
+# Omarchy command now uses hyprctl in a new way, a watched config file was
+# rewritten. Accept once you've looked.
+
+set -uo pipefail
+
+project="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+omarchy="${OMARCHY_PATH:-/usr/share/omarchy}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/niri-on-omarchy/doctor"
+baseline="$state/baseline"
+accept=false
+case ${1:-} in
+  --accept) accept=true ;;
+  "") ;;
+  -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "noa-doctor: unknown option $1" >&2; exit 2 ;;
+esac
+
+# Files whose content is worth noticing when it changes behind your back.
+# Add your own, one per line, to $state/watch (globs are expanded).
+default_watch=(
+  "$HOME/.config/niri/*.kdl"
+  "$HOME/.config/kitty/kitty.conf"
+  "$HOME/.config/omarchy/*.json*"
+  "$HOME/.config/omarchy/*.toml"
+  /etc/greetd/config.toml
+)
+
+if [[ -t 1 ]]; then
+  R=$'\e[31m' Y=$'\e[33m' G=$'\e[32m' B=$'\e[1m' D=$'\e[2m' N=$'\e[0m'
+else
+  R='' Y='' G='' B='' D='' N=''
+fi
+fails=0 warns=0
+section() { printf '\n%s%s%s\n' "$B" "$1" "$N"; }
+ok() { printf '  %sOK%s    %s\n' "$G" "$N" "$1"; }
+warn() { printf '  %sWARN%s  %s\n' "$Y" "$N" "$1"; ((warns++)); for l in "${@:2}"; do printf '        %s%s%s\n' "$D" "$l" "$N"; done; }
+fail() { printf '  %sFAIL%s  %s\n' "$R" "$N" "$1"; ((fails++)); for l in "${@:2}"; do printf '        %s%s%s\n' "$D" "$l" "$N"; done; }
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+# Current state, in the same "key<TAB>value" form as the baseline.
+snapshot() {
+  printf 'omarchy-version\t%s\n' "$(pacman -Q omarchy 2>/dev/null | cut -d' ' -f2 || true)"
+  # Upstream commands this project replaces with a shim.
+  for shim in "$project"/shims/*; do
+    name=$(basename "$shim")
+    [[ -f $omarchy/bin/$name ]] && printf 'shadowed\t%s\t%s\n' "$name" "$(sha256sum < "$omarchy/bin/$name" | cut -c1-16)"
+  done
+  # Omarchy commands that talk to Hyprland or uwsm directly; under niri they
+  # go through the hyprctl shim or fail.
+  grep -lE '\b(hyprctl|uwsm)\b' "$omarchy"/bin/* 2>/dev/null | while read -r f; do
+    printf 'hyprland-cmd\t%s\t%s\n' "$(basename "$f")" "$(sha256sum < "$f" | cut -c1-16)"
+  done
+  local patterns=("${default_watch[@]}")
+  [[ -f $state/watch ]] && mapfile -t -O "${#patterns[@]}" patterns < <(grep -v '^\s*#' "$state/watch" | grep .)
+  for pattern in "${patterns[@]}"; do
+    for f in $pattern; do
+      [[ -f $f ]] && printf 'watch\t%s\t%s\n' "$f" "$(sha256sum < "$f" | cut -c1-16)"
+    done
+  done
+}
+snapshot > "$scratch/now"
+
+section "Omarchy"
+version=$(awk -F'\t' '$1=="omarchy-version"{print $2}' "$scratch/now")
+if [[ -f $baseline ]]; then
+  old=$(awk -F'\t' '$1=="omarchy-version"{print $2}' "$baseline")
+  accepted=$(date -r "$baseline" '+%F %R')
+  if [[ $old == "$version" ]]; then ok "version $version (baseline accepted $accepted)"
+  else warn "updated $old -> $version since the baseline ($accepted)" "review the WARNs below, then run: noa-doctor --accept"; fi
+else
+  warn "no baseline yet; version $version" "run: noa-doctor --accept   (changes are reported against it from then on)"
+fi
+
+section "niri shell (patched Omarchy shell)"
+stock="$omarchy/shell"
+if [[ ! -f $stock/shell.qml ]]; then
+  fail "no Omarchy shell at $stock"
+else
+  cp -R --no-preserve=mode,ownership "$stock/." "$scratch/shell/" 2>/dev/null || mkdir -p "$scratch/shell"
+  [[ -d $project/shell/omarchy/files ]] && cp -R --no-preserve=mode,ownership "$project/shell/omarchy/files/." "$scratch/shell/"
+  chmod -R u+w "$scratch/shell"
+  broken=()
+  for p in "$project"/shell/omarchy/patches/*.patch; do
+    out=$(patch -d "$scratch/shell" -p1 --forward --batch --no-backup-if-mismatch < "$p" 2>&1) ||
+      broken+=("$(basename "$p"): $(grep -m1 -iE 'fail|reject|malformed|can.t find' <<< "$out")")
+  done
+  n=$(ls "$project"/shell/omarchy/patches/*.patch 2>/dev/null | wc -l)
+  if ((${#broken[@]})); then
+    fail "${#broken[@]} of $n shell patches no longer apply; the niri session falls back to the stock shell" "${broken[@]}" "fix the patch in shell/omarchy/patches, then restart the shell (omarchy-restart-shell)"
+  else
+    ok "all $n shell patches apply to the installed shell"
+  fi
+fi
+shell_pid=""
+for p in $(pgrep -x quickshell); do
+  grep -qa 'niri-on-omarchy/shell' "/proc/$p/cmdline" 2>/dev/null && { shell_pid=$p; break; }
+done
+if [[ -n ${NIRI_SOCKET:-} ]]; then
+  if [[ -z $shell_pid ]]; then
+    stock_pid=$(pgrep -x quickshell | head -1)
+    if [[ -n $stock_pid ]]; then fail "the running shell is Omarchy's stock shell, not the patched one" "see: journalctl --user -t niri-on-omarchy -b"
+    else fail "no shell (quickshell) is running"; fi
+  else
+    ok "the patched shell is running (pid $shell_pid)"
+    errors=$(journalctl --user -b "_PID=$shell_pid" --no-pager -o cat 2>/dev/null |
+      grep -E 'ReferenceError|TypeError|SyntaxError|is not defined|is not a type|not installed|unavailable' |
+      sed -E 's/^ *WARN [a-z.]+: //; s#qs:///[^ ]*/shell/[0-9a-f]+/##' | sort | uniq -c | sort -rn)
+    if [[ -n $errors ]]; then
+      mapfile -t lines < <(head -6 <<< "$errors")
+      warn "the shell has logged $(wc -l <<< "$errors") distinct QML errors since it started" "${lines[@]}"
+    else
+      ok "no QML script errors from the running shell"
+    fi
+    if tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | grep -q "^PATH=.*$project/shims"; then
+      ok "the shell has the shims (hyprctl, omarchy-system, ...) on PATH"
+    else
+      fail "the shell's PATH lacks $project/shims; menu commands bypass the niri shims"
+    fi
+  fi
+else
+  printf '  %s(not in a niri session; shell runtime checks skipped)%s\n' "$D" "$N"
+fi
+
+section "niri"
+if command -v niri >/dev/null; then
+  if out=$(niri validate 2>&1); then ok "niri config is valid"
+  else fail "niri validate reports a problem" "$(tail -3 <<< "$out")"; fi
+  for f in "$HOME/.config/niri/config.kdl"; do
+    grep -q 'niri-on-omarchy' "$f" 2>/dev/null && ok "config.kdl includes niri-on-omarchy" ||
+      warn "config.kdl doesn't mention niri-on-omarchy; its theme and binds may not load" "re-run: noa-install"
+  done
+else
+  fail "niri is not installed"
+fi
+# The hyprctl shim logs every command it can't translate. Count only those
+# since the shims last changed: older ones may already be handled.
+shims_changed=$(find "$project/shims" -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+misses=$(journalctl --user -b --since "@$shims_changed" --no-pager -o json --output-fields=SYSLOG_IDENTIFIER,MESSAGE 2>/dev/null | python3 -c '
+import json, sys, collections
+seen = collections.Counter()
+for line in sys.stdin:
+    try: d = json.loads(line)
+    except ValueError: continue
+    m = d.get("MESSAGE")
+    if isinstance(m, str) and "hyprctl (niri-on-omarchy)" in m:
+        seen[(d.get("SYSLOG_IDENTIFIER") or "?", m.split(": ", 1)[-1][:90])] += 1
+for (who, what), n in seen.most_common(8):
+    print(f"{n}x {who}: {what}")
+')
+if [[ -n $misses ]]; then
+  mapfile -t lines <<< "$misses"
+  warn "Omarchy commands hit Hyprland calls with no niri equivalent (since the shims last changed)" "${lines[@]}" "each is a feature that silently does nothing under niri; add it to shims/hyprctl or a shim"
+else
+  ok "no untranslatable hyprctl calls logged since the shims last changed"
+fi
+
+section "Login screen (greetd)"
+if [[ -f /etc/greetd/config.toml ]]; then
+  if grep -q 'niri-on-omarchy/login/noa-greeter' /etc/greetd/config.toml &&
+    grep -q 'niri-on-omarchy/login/noa-login-session' /etc/greetd/config.toml; then
+    ok "greetd runs noa-greeter and noa-login-session"
+  else
+    fail "greetd no longer points at niri-on-omarchy (omarchy-system-login rewrites it)" "re-run: noa-install --login"
+  fi
+  installed=/usr/local/share/niri-on-omarchy/login
+  if [[ -d $installed ]]; then
+    if diff -rq "$project/login" "$installed" >/dev/null 2>&1; then ok "installed login files match the repo"
+    else warn "installed login files differ from the repo" "$(diff -rq "$project/login" "$installed" 2>&1 | head -3)" "re-run: noa-install --login"; fi
+  fi
+  if [[ -d $omarchy/default/splash/ui ]]; then
+    cp -R "$omarchy/default/splash/ui" "$scratch/ui"
+    if patch -s -d "$scratch/ui" -p1 --dry-run < "$project/login/greeter.patch" >/dev/null 2>&1; then
+      ok "greeter.patch applies to Omarchy's login screen"
+    else
+      fail "greeter.patch no longer applies; the login screen falls back to Omarchy's (no session choice)"
+    fi
+  fi
+else
+  printf '  %s(greetd not configured; skipped)%s\n' "$D" "$N"
+fi
+
+section "Shims and Omarchy commands that use Hyprland"
+if [[ -f $baseline ]]; then
+  while IFS=$'\t' read -r kind name sum; do
+    old=$(awk -F'\t' -v k="$kind" -v n="$name" '$1==k && $2==n {print $3}' "$baseline")
+    case $kind in
+      shadowed)
+        if [[ $old != "$sum" ]]; then warn "upstream $name changed; the shim in shims/$name replaces it" "compare: $omarchy/bin/$name"; fi ;;
+      hyprland-cmd)
+        if [[ -z $old ]]; then warn "new Omarchy command using hyprctl/uwsm: $name" "try it under niri"
+        elif [[ $old != "$sum" ]]; then warn "Omarchy command using hyprctl/uwsm changed: $name" "try it under niri"; fi ;;
+    esac
+  done < "$scratch/now"
+  ok "$(grep -c '^shadowed' "$scratch/now") shadowed upstream commands and $(grep -c '^hyprland-cmd' "$scratch/now") Hyprland-using commands compared to the baseline"
+else
+  ok "$(grep -c '^hyprland-cmd' "$scratch/now") Omarchy commands use hyprctl/uwsm (compared after --accept)"
+fi
+
+section "Your configuration"
+kitty="$HOME/.config/kitty/kitty.conf"
+if [[ -f $kitty ]]; then
+  grep -qE '^\s*remember_window_size\s+no' "$kitty" && ok "kitty: remember_window_size no (niri sizes new windows)" ||
+    fail "kitty: remember_window_size no is gone; kitty will reopen maximized under niri" "add to $kitty: remember_window_size no"
+  grep -qE '^\s*include .*omarchy/current/theme/kitty.conf' "$kitty" && ok "kitty: follows the Omarchy theme" ||
+    warn "kitty: the Omarchy theme include is missing"
+fi
+if [[ -f $baseline ]]; then
+  changed=()
+  while IFS=$'\t' read -r kind name sum; do
+    [[ $kind == watch ]] || continue
+    old=$(awk -F'\t' -v n="$name" '$1=="watch" && $2==n {print $3}' "$baseline")
+    [[ -n $old && $old != "$sum" ]] && changed+=("$name ($(date -r "$name" '+%F %R'))")
+  done < "$scratch/now"
+  if ((${#changed[@]})); then warn "${#changed[@]} watched config files changed since the baseline" "${changed[@]}" "if you didn't change them, an update did: check them"
+  else ok "watched config files unchanged since the baseline"; fi
+fi
+
+
+if $accept; then
+  mkdir -p "$state"
+  cp "$scratch/now" "$baseline"
+  printf '\n%sBaseline recorded%s (%s).\n' "$B" "$N" "$baseline"
+fi
+printf '\n%s%d FAIL, %d WARN%s\n' "$B" "$fails" "$warns" "$N"
+((fails == 0))
