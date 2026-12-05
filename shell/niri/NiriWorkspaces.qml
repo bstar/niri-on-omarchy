@@ -51,16 +51,20 @@ Item {
     return !!ws && !!workspaces[ws.id] && workspaces[ws.id].is_active
   }
 
-  // `niri msg action focus-workspace` reads a numeric argument as an index on
-  // the focused monitor, never as a name or id, so a workspace named "14" on
-  // the second monitor can't be reached by name. Focus its monitor, then pick
-  // it by its index there. (Not named focus: that is every Item's own
+  // Focus by id over niri's socket. `niri msg action focus-workspace` reads a
+  // number as an index on the focused monitor, so it can't reach a workspace
+  // named "14" on another monitor, and `focus-monitor` warps the pointer to
+  // the middle of the screen. (Not named focus: that is every Item's own
   // property and would hide the function.)
   function focusWorkspace(ws) {
     if (!ws) return
-    Quickshell.execDetached(["sh", "-c",
-      'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"',
-      "sh", ws.output, String(ws.idx)])
+    Quickshell.execDetached(["python3", "-c",
+      "import json, os, socket, sys\n"
+      + "s = socket.socket(socket.AF_UNIX)\n"
+      + "s.connect(os.environ['NIRI_SOCKET'])\n"
+      + "s.sendall((json.dumps({'Action': {'FocusWorkspace': {'reference': {'Id': int(sys.argv[1])}}}}) + '\\n').encode())\n"
+      + "s.makefile().readline()\n",
+      String(ws.id)])
   }
 
   function handle(line) {
