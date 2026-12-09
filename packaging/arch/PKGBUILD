@@ -8,7 +8,8 @@ arch=(any)
 url="https://github.com/bstar/niri-on-omarchy"
 license=(MIT)
 depends=(niri xwayland-satellite xdg-desktop-portal-gnome gnome-keyring omarchy quickshell python lua patch)
-optdepends=('greetd: session choice on the Omarchy login screen (noa-install --login)'
+optdepends=('gammastep: Omarchy night light under niri'
+            'greetd: session choice on the Omarchy login screen (noa-install --login)'
             'sddm: session choice on the older Omarchy SDDM login screen'
             'git: fetch niri for the patched build (noa-build-niri)'
             'nix: Rust toolchain for the patched build'

@@ -274,6 +274,10 @@ else
   ok "$(grep -c '^hyprland-cmd' "$scratch/now") Omarchy commands use hyprctl/uwsm (compared after --accept)"
 fi
 
+section "Night light"
+if command -v gammastep >/dev/null; then ok "gammastep is installed; Omarchy's night light tints through it"
+else warn "gammastep is not installed; Omarchy's night light does nothing under niri" "sudo pacman -S --needed gammastep"; fi
+
 section "Your configuration"
 kitty="$HOME/.config/kitty/kitty.conf"
 if [[ -f $kitty ]]; then

@@ -5,25 +5,21 @@
 The open work, in the order it is planned. Each item is also a checkbox in
 its section below.
 
-1. **Idle and night light.** Find out what locks, dims and suspends a niri
-   session today, in both sessions, then fill what is missing: swayidle and
-   wlsunset stand-ins for the niri session, and in NiriX whatever
-   `hypridle` and `hyprsunset` need from the daemon.
-2. **CI.** Run the unit tests on every push, and the nested-niri integration
+1. **CI.** Run the unit tests on every push, and the nested-niri integration
    test where a runner can show a window. A scheduled job against the
    latest Omarchy package, so an Omarchy update that breaks the generated
    config is noticed before a login does.
-3. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
+2. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
    the global shortcuts from real keys. These need a person at the keyboard.
-4. **Scratchpad finish.** Dim behind the scratchpad and the console; a 10
+3. **Scratchpad finish.** Dim behind the scratchpad and the console; a 10
    pixel gap between two scratchpad windows instead of 20.
-5. **NiriX on SDDM.** The greetd login screen has it; the SDDM theme doesn't.
-6. **Keeping the fork current.** A script that rebases the patch branches
+4. **NiriX on SDDM.** The greetd login screen has it; the SDDM theme doesn't.
+5. **Keeping the fork current.** A script that rebases the patch branches
    onto a new niri release, re-exports `niri/patches` and builds, and a check
    in `noa-doctor` for a niri newer than the patches.
-7. **A binary package of the patched niri**, built in CI from the fork, so
+6. **A binary package of the patched niri**, built in CI from the fork, so
    NiriX installs without a Rust toolchain.
-8. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+7. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
    ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
    maintainers about the name.
@@ -44,7 +40,10 @@ its section below.
 - [x] `niri-portals.conf`.
 - [ ] systemd user units bound to `niri.service`, if any are needed.
 - [x] hyprctl stand-in for Omarchy's read-only queries (monitors, windows, keyboards).
-- [ ] Stand-ins: swayidle, wlsunset.
+- [x] Idle and night light: screen off and on for Omarchy's idle service, and
+      a `hyprsunset` stand-in on `gammastep` (`shims/hyprsunset`).
+- [ ] An idle timeout through to lock and screen-off, and the night light
+      toggle, watched on real hardware in both sessions.
 - [x] Login theme with a session switcher (`bin/noa-sddm-theme`).
 - [ ] Log into niri from SDDM; confirm the Hyprland session is unchanged.
 - [x] Session choice on the greetd login screen of Omarchy 4.6.0 (`bin/noa-login`).

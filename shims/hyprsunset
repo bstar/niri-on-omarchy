@@ -1,0 +1,145 @@
+#!/usr/bin/python3 -I
+# hyprsunset for the niri sessions. The real one tints the screen through a
+# Hyprland-only protocol; this one answers the same requests on the same
+# socket (`hyprctl hyprsunset temperature 4000`, `identity`, `gamma`) and has
+# gammastep do the tinting, over the gamma control protocol niri has. Omarchy's
+# night light (the bar indicator, `omarchy toggle nightlight`) starts
+# "hyprsunset" when none runs and then talks to it, so it works unchanged.
+#
+# Only the niri sessions put this directory on PATH. With Hyprland running
+# this hands over to the real hyprsunset.
+
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DEFAULT_TEMPERATURE = 6000  # hyprsunset's own, which Omarchy reads as "off"
+
+
+def real():
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        path = os.path.join(d, "hyprsunset")
+        if os.path.realpath(d) != HERE and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def socket_path(env=os.environ):
+    """Where hyprctl looks in NiriX; a place of our own in the niri session,
+    which has no Hyprland instance (shims/hyprctl looks there too)."""
+    runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    signature = env.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if signature:
+        return os.path.join(runtime, "hypr", signature, ".hyprsunset.sock")
+    return os.path.join(runtime, "niri-on-omarchy", "hyprsunset.sock")
+
+
+class Sunset:
+    def __init__(self, tinter=None):
+        self.temperature, self.gamma, self.identity = DEFAULT_TEMPERATURE, 100, True
+        self.tinter = tinter or shutil.which("gammastep")
+        self.child = None
+
+    def stop(self):
+        child, self.child = self.child, None
+        if child and child.poll() is None:
+            child.terminate()  # gammastep puts the screen back as it goes
+            try:
+                child.wait(3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+
+    def apply(self):
+        self.stop()  # the compositor gives the gamma ramps to one client at a time
+        if self.identity and self.gamma == 100:
+            return "ok"
+        if not self.tinter:
+            return "gammastep is not installed"
+        temperature = 6500 if self.identity else self.temperature  # 6500 is gammastep's neutral
+        try:
+            self.child = subprocess.Popen(
+                [self.tinter, "-m", "wayland", "-O", str(temperature), "-b", f"{self.gamma / 100:.2f}"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as e:
+            return f"can't run gammastep: {e}"
+        return "ok"
+
+    def request(self, text):
+        words = text.split()
+        if not words:
+            return "invalid command"
+        name, args = words[0], words[1:]
+        if name == "identity":
+            self.identity = True
+            return self.apply()
+        if name not in ("temperature", "gamma"):
+            return "invalid command"
+        if not args:
+            return str(self.temperature if name == "temperature" else self.gamma)
+        try:
+            value = int(float(args[0]))
+        except ValueError:
+            return "invalid command"
+        if name == "temperature":
+            if not 1000 <= value <= 20000:
+                return f"Temperature invalid: {value}. The temperature has to be between 1000 and 20000K"
+            self.temperature, self.identity = value, False
+        else:
+            if not 10 <= value <= 100:
+                return f"Gamma invalid: {value}%. The gamma has to be between 10% and 100%"
+            self.gamma = value
+        return self.apply()
+
+
+def serve(path):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    probe = socket.socket(socket.AF_UNIX)
+    try:
+        probe.connect(path)
+        return 0  # one is running already
+    except OSError:
+        pass
+    finally:
+        probe.close()
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    server.listen(4)
+    sunset = Sunset()
+
+    def leave(*_):
+        sunset.stop()
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, leave)
+    signal.signal(signal.SIGINT, leave)
+    while True:
+        client, _ = server.accept()
+        with client:
+            try:
+                client.settimeout(2)
+                answer = sunset.request(client.recv(1024).decode(errors="replace"))
+                client.sendall(answer.encode())
+            except OSError:
+                pass
+
+
+if __name__ == "__main__":
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if signature and not signature.startswith("noa-") or not os.environ.get("NIRI_SOCKET"):
+        there = real()
+        if there:
+            os.execv(there, [there] + sys.argv[1:])
+        sys.exit(1)
+    sys.exit(serve(socket_path()))

@@ -35,9 +35,22 @@ before revealing:
 
 ### Hyprland-only
 
-- idle (listens to Hyprland events): use swayidle
-- night light (drives hyprsunset): use wlsunset
 - remote session, monitor panel, dock
+
+### Idle and night light
+
+The idle service times out on the standard idle protocol, which niri has, and
+then runs Omarchy's own lock, screensaver and screen-off commands. Screen off
+and on are a Hyprland dispatch (`hl.dsp.dpms`); `shims/hyprctl` and
+`noa-hyprd` turn it into niri's `power-off-monitors` and `power-on-monitors`.
+
+Night light drives `hyprsunset`, which tints through a protocol only
+Hyprland has. `shims/hyprsunset` stands in for it in both niri sessions: it
+answers the same requests (`hyprctl hyprsunset temperature 4000`, `identity`,
+`gamma`) and runs `gammastep` to do the tinting over the gamma control
+protocol. Install it with `sudo pacman -S --needed gammastep`; without it the
+night light toggle does nothing. Unlike Hyprland's, the tint shows in
+screenshots and screen recordings.
 
 ## Shell core
 
@@ -194,7 +207,7 @@ which no Hyprland emulation fixes.
 | `keyword monitor <name>,disable` / `<name>,...` | `niri msg output <name> off\|on` | monitor panel |
 | `dispatch focuswindow address:0x<id>` | `niri msg action focus-window --id` | scripts |
 
-Everything else exits 1. Not covered: monitor scaling (`hyprctl eval`), night light (hyprsunset), idle (Hyprland events),
+Everything else exits 1. Not covered: monitor scaling (`hyprctl eval`),
 `hyprctl binds`, and the shell's rounding and gap sync (`getoption`; the
 shell's defaults of 0 and 5 suit niri).
 

@@ -70,6 +70,7 @@ scratchpad, and shell plugins written against Hyprland all work unchanged.
   login screen) for the three-way session choice; on older Omarchy (SDDM) the
   choice is Hyprland or niri.
 - niri 26.04 or later, from the Arch repositories.
+- Optional: `gammastep`, for Omarchy's night light.
 - For NiriX's patched niri only: `git`, and a Rust toolchain from
   [Nix](https://nixos.org) or the `rust` package.
 
@@ -167,6 +168,7 @@ noa-uninstall --config   # also delete ~/.config/niri
 | Keybindings | A niri bind set that mirrors Omarchy's, with a reviewed collision map. See [Keybindings](docs/keybindings.md). |
 | Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`, and at niri login. |
 | Hyprland emulation (NiriX) | `noa-hyprd` serves Hyprland's request and event sockets from niri's state, so the real `hyprctl`, Omarchy's scripts and Quickshell's Hyprland module work. It also runs Omarchy's `hyprland.lua` against a stand-in and writes the binds and window rules it finds as niri config, again whenever that config changes. See [Hyprland emulation](docs/hyprland-emulation.md). |
+| Idle and night light | Omarchy's idle service works as it is; its screen-off request is turned into niri's. Night light runs through a `hyprsunset` stand-in that tints with `gammastep` (optional package). |
 | X11 apps | `xwayland-satellite`, which niri starts automatically. |
 | Portals | `xdg-desktop-portal-gnome`, configured for the niri sessions only. |
 
