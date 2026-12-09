@@ -472,6 +472,7 @@ class Commands:
                 self.shape_special(w["id"], index, len(tiled))
 
         for w in members:
+            state.special[w["id"]] = name  # one found hidden after a restart is this one's from here on
             self.dim(w["id"])
             if focused and w.get("workspace_id") != focused["id"]:
                 # Moving a hidden window shows it; its size is a share of

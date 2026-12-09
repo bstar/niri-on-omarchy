@@ -399,6 +399,15 @@ class Requests(Harness):
         self.assertEqual(self.state.special, {40: "scratchpad"})
         self.assertEqual(self.commands.misses, {})
 
+    def test_a_window_found_hidden_after_a_restart_stays_on_the_scratchpad(self):
+        self.state.features = {"hide-window"}
+        self.hide(31)
+        self.run_dispatch("togglespecialworkspace scratchpad")  # nobody remembers hiding it
+        self.hide(31, False)
+        self.assertEqual(self.state.special, {31: "scratchpad"})
+        self.assertEqual(self.run_dispatch("togglespecialworkspace scratchpad")[1][-1],
+                         ("request", {"Action": {"HideWindow": {"id": 31}}}))
+
     def test_special_workspace_dims_what_is_behind_it(self):
         dim = lambda wid, amount=0.6: ("request", {"Action": {"SetWindowDimBehind": {"id": wid, "amount": amount}}})
         self.state.features = {"hide-window", "dim-behind"}
