@@ -1,0 +1,8 @@
+// For hyprd/tests/nested.py: a niri that runs as a window inside the session.
+workspace "1"
+workspace "2"
+workspace "3"
+workspace "web"
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+layout { gaps 8; }

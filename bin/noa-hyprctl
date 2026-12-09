@@ -1,0 +1,9 @@
+#!/bin/sh
+# hyprctl, pointed at noa-hyprd for the niri this was started from. niri puts
+# NIRI_SOCKET in the environment of everything it spawns, and the daemon's
+# instance is named after that socket, so binds in niri's config can call
+# this without anything having exported HYPRLAND_INSTANCE_SIGNATURE.
+[ -n "$NIRI_SOCKET" ] || { echo "noa-hyprctl: NIRI_SOCKET is not set" >&2; exit 1; }
+name=${NIRI_SOCKET##*/}
+name=${name#niri.}
+HYPRLAND_INSTANCE_SIGNATURE=noa-${name%.sock} exec /usr/bin/hyprctl "$@"

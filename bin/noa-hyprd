@@ -1,0 +1,17 @@
+#!/usr/bin/python3 -I
+# Hyprland's IPC, served from a niri session: the real hyprctl, Omarchy's
+# scripts and Quickshell's Hyprland module talk to this daemon as if it were
+# Hyprland, and it answers from niri. See hyprd/noa_hyprd/server.py.
+#
+#   noa-hyprd               serve until niri exits
+#   noa-hyprd --signature   print the HYPRLAND_INSTANCE_SIGNATURE it serves
+#   noa-hyprd binds         how much of Omarchy's Hyprland config niri can do
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "hyprd"))
+
+from noa_hyprd.server import main
+
+sys.exit(main())
