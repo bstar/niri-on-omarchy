@@ -13,13 +13,12 @@ its section below.
    the global shortcuts from real keys. These need a person at the keyboard.
 3. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
    as Hyprland does.
-4. **NiriX on SDDM.** The greetd login screen has it; the SDDM theme doesn't.
-5. **Keeping the fork current.** A script that rebases the patch branches
+4. **Keeping the fork current.** A script that rebases the patch branches
    onto a new niri release, re-exports `niri/patches` and builds, and a check
    in `noa-doctor` for a niri newer than the patches.
-6. **A binary package of the patched niri**, built in CI from the fork, so
+5. **A binary package of the patched niri**, built in CI from the fork, so
    NiriX installs without a Rust toolchain.
-7. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+6. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
    ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
    maintainers about the name.
@@ -80,7 +79,8 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
       signature is set by `noa-launch-shell`, `noa-run` and the generated
       config). The niri session stays as it was, on `shims/hyprctl` and the
       shell patches.
-- [ ] NiriX on the SDDM login screen (greetd only for now).
+- [x] NiriX on the SDDM login screen: `noa-sddm-theme install` adds a
+      `nirix.desktop` session. Not yet tried on a machine that boots SDDM.
 - [x] Lua host, static: run Omarchy's `hyprland.lua` against a stand-in `hl`
       that only records, and report how many binds niri can do
       (`noa-hyprd binds`).

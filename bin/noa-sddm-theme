@@ -11,6 +11,9 @@
 # Omarchy's 10-theme.conf. Nothing of Omarchy's is touched: the theme loads
 # its logo and lock icon from Omarchy's own theme directory, and uninstalling
 # removes only those two paths, so Omarchy's theme is back in charge.
+#
+# It also adds a NiriX entry to the sessions SDDM offers
+# (/usr/share/wayland-sessions/nirix.desktop), next to the niri package's own.
 
 set -euo pipefail
 
@@ -18,6 +21,7 @@ name=niri-on-omarchy
 source_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/sddm/$name"
 theme_dir=/usr/share/sddm/themes/$name
 dropin=/etc/sddm.conf.d/zz-$name.conf
+session=/usr/share/wayland-sessions/nirix.desktop
 
 if [[ $EUID -ne 0 ]]; then
   echo "noa-sddm-theme: run with sudo." >&2
@@ -34,11 +38,26 @@ case "${1:-}" in
     install -d -m 755 /etc/sddm.conf.d
     printf '# Added by niri-on-omarchy; remove with: sudo noa-sddm-theme uninstall\n[Theme]\nCurrent=%s\n' "$name" > "$dropin"
     chmod 644 "$dropin"
+    # NOA_SESSION picks the NiriX side of bin/noa-niri and the autostart.
+    # niri-session hands it to systemd; it is taken back when the session
+    # ends, so a later niri login in the same user manager is plain niri.
+    install -d -m 755 "${session%/*}"
+    cat > "$session" <<'DESKTOP'
+# Added by niri-on-omarchy; remove with: sudo noa-sddm-theme uninstall
+[Desktop Entry]
+Name=NiriX
+Comment=niri with Omarchy's Hyprland configuration carried over
+Exec=sh -c "NOA_SESSION=nirix niri-session; systemctl --user unset-environment NOA_SESSION"
+Type=Application
+DesktopNames=niri
+DESKTOP
+    chmod 644 "$session"
     echo "Installed. The switcher appears at the next login screen."
     ;;
   uninstall)
     rm -rf "$theme_dir"
     rm -f "$dropin"
+    grep -qs 'Added by niri-on-omarchy' "$session" && rm -f "$session"
     echo "Removed. SDDM is back on Omarchy's theme."
     ;;
   *)

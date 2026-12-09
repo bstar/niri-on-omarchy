@@ -68,8 +68,8 @@ scratchpad, and shell plugins written against Hyprland all work unchanged.
 ## Requirements
 
 - Omarchy, with its Hyprland session working. Omarchy 4.6.0 or later (greetd
-  login screen) for the three-way session choice; on older Omarchy (SDDM) the
-  choice is Hyprland or niri.
+  login screen) is what this is used on. On older Omarchy (SDDM) the same
+  three sessions are offered, but NiriX there is untested.
 - niri 26.04 or later, from the Arch repositories.
 - Optional: `gammastep`, for Omarchy's night light.
 - For NiriX's patched niri only: `git`, and a Rust toolchain from
