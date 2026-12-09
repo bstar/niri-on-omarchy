@@ -274,6 +274,12 @@ class Requests(Harness):
         self.assertEqual(self.run_dispatch("focusmonitor l")[1], [("action", "focus-monitor-left")])
         self.assertEqual(self.run_dispatch("exec [float] kitty -e top")[1], [("action", "spawn-sh", "--", "kitty -e top")])
         self.assertEqual(self.run_dispatch("dpms off")[1], [("action", "power-off-monitors")])
+        self.assertFalse(any(m["dpmsStatus"] for m in self.view().monitors()))
+        # Omarchy's idle and lock ask in Lua.
+        self.assertEqual(self.run_dispatch('hl.dsp.dpms({ action = "enable" })')[1], [("action", "power-on-monitors")])
+        self.assertTrue(all(m["dpmsStatus"] for m in self.view().monitors()))
+        self.assertEqual(self.run_dispatch('hl.dsp.dpms({ action = "disable" })')[1], [("action", "power-off-monitors")])
+        self.run_dispatch("dpms on")
 
     def test_lua_dispatch(self):
         focus = lambda ref: [("request", {"Action": {"FocusWorkspace": {"reference": ref}}})]

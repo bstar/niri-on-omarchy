@@ -83,7 +83,8 @@ class State:
         self.features = set()  # see features()
         self.tags = {}  # Hyprland's window tags, kept by the daemon: window id -> names
         self.special = {}
-        self.special_floating = set()  # those that were floating before they went there
+        self.special_floating = set()
+        self.screens_off = False  # by our own dpms dispatch  # those that were floating before they went there
         self.special_seeding = None  # (name, deadline) while a seeded window is awaited
 
     def apply(self, event):

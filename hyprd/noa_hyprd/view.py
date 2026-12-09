@@ -128,7 +128,7 @@ class View:
                 "scale": logical["scale"] if logical else 1.0,
                 "transform": TRANSFORMS.get(logical["transform"], 0) if logical else 0,
                 "focused": name == self.focused_output,
-                "dpmsStatus": bool(logical),
+                "dpmsStatus": bool(logical) and not self.state.screens_off,
                 "vrr": bool(o.get("vrr_enabled")),
                 "solitary": "0",
                 "activelyTearing": False,

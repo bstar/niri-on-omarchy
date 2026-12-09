@@ -263,6 +263,8 @@ class Commands:
             return self.dsp_swapwindow(str(args["direction"]))
         if name == "window.resize" and args.get("relative") and ("x" in args or "y" in args):
             return self.dsp_resizeactive(f'{args.get("x", 0)} {args.get("y", 0)}', selector(args.get("window")))
+        if name == "dpms" and args.get("action") in ("enable", "disable", "toggle", "on", "off") and "monitor" not in args:
+            return self.dsp_dpms({"enable": "on", "disable": "off"}.get(args["action"], args["action"]))
         if name == "window.close":
             return self.dsp_closewindow(selector(args.get("window")))
         if name == "window.float" and args.get("action", "toggle") == "toggle":
@@ -694,10 +696,17 @@ class Commands:
         self.niri.action("spawn-sh", "--", command)
 
     def dsp_dpms(self, arg):
-        state = arg.split()[:1]
-        if state not in (["on"], ["off"]):
+        state = self.get_view().state
+        want = (arg.split()[:1] or [""])[0]
+        if want == "toggle":
+            want = "on" if state.screens_off else "off"
+        if want not in ("on", "off"):
             raise Unsupported(f"dpms {arg}")
-        self.niri.action(f"power-{state[0]}-monitors")
+        self.niri.action(f"power-{want}-monitors")
+        # niri lights the screens again at any input without saying so. Until
+        # something asks for them on, they count as off: what Omarchy's wake
+        # checks before it asks.
+        state.screens_off = want == "off"
 
     def dsp_exit(self, arg):
         self.niri.action("quit", "--skip-confirmation")

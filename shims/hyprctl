@@ -11,10 +11,12 @@
 #   switchxkblayout <kb> next|prev|<n>
 #   keyword monitor <name>,disable | <name>,<anything else>   (output off/on)
 #   dispatch focuswindow address:0x<id>
+#   dispatch dpms on|off, dispatch hl.dsp.dpms({ action = "enable"|"disable" })
 # Anything else fails with exit 1, as it did before this shim existed.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -202,5 +204,10 @@ elif cmd == "dispatch" and len(rest) >= 2 and rest[0] == "focuswindow" and rest[
     except ValueError:
         fail("bad address")
     sys.exit(action("focus-window", "--id", str(window)))
+elif cmd == "dispatch" and (found := re.fullmatch(
+        r"dpms (on|off)|hl\.dsp\.dpms\(\{\s*action\s*=\s*\"(enable|disable)\"\s*\}\)", " ".join(rest).strip())):
+    # What Omarchy's idle and lock send to turn the screens off and on.
+    on = found.group(1) == "on" or found.group(2) == "enable"
+    sys.exit(action("power-on-monitors" if on else "power-off-monitors"))
 else:
     fail(f"'{' '.join(words)}' has no niri equivalent")
