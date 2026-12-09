@@ -380,16 +380,17 @@ class Requests(Harness):
         self.assertNotIn(1013, [w["id"] for w in self.view().workspaces()], "a hidden window doesn't keep a workspace listed")
         # Toggling shows both on the focused workspace; the one elsewhere is moved, which shows it.
         # They fill the screen side by side, as Hyprland's special workspace does.
+        wide = (self.state.outputs[self.view().focused_output]["logical"]["width"] - 30) // 2
+
         def shaped(wid, x):
-            return [("action", "set-window-width", "--id", wid, "50%"), ("action", "set-window-width", "--id", wid, "--", "-20"),
+            return [("action", "set-window-width", "--id", wid, str(wide)),
                     ("action", "set-window-height", "--id", wid, "100%"), ("action", "set-window-height", "--id", wid, "--", "-20"),
-                    ("action", "move-floating-window", "--id", wid, "-x", x, "-y", "10")]
+                    ("action", "move-floating-window", "--id", wid, "-x", str(x), "-y", "10")]
         calls = self.run_dispatch('hl.dsp.workspace.toggle_special("scratchpad")')[1]
-        half = self.state.outputs[self.view().focused_output]["logical"]["width"] // 2
-        self.assertEqual(calls, shaped("31", "10") + [
+        self.assertEqual(calls, shaped("31", 10) + [
             ("request", {"Action": {"ShowWindow": {"id": 31}}}),
             ("request", {"Action": {"MoveWindowToWorkspace": {"window_id": 40, "reference": {"Id": 1}, "focus": False}}}),
-            *shaped("40", str(10 + half)),
+            *shaped("40", 20 + wide),
             ("action", "focus-window", "--id", "40")])
         self.hide(31, False)
         self.hide(40, False)

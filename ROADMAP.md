@@ -11,8 +11,8 @@ its section below.
    test, where a runner can show a window.
 2. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
    the global shortcuts from real keys. These need a person at the keyboard.
-3. **Scratchpad finish.** Dim behind the scratchpad and the console; a 10
-   pixel gap between two scratchpad windows instead of 20.
+3. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
+   as Hyprland does.
 4. **NiriX on SDDM.** The greetd login screen has it; the SDDM theme doesn't.
 5. **Keeping the fork current.** A script that rebases the patch branches
    onto a new niri release, re-exports `niri/patches` and builds, and a check
@@ -103,8 +103,7 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [x] `hyprctl binds`, so Omarchy's keybindings menu lists the session's binds.
 - [ ] A binary package of the patched niri, so installing needs no Rust
       toolchain.
-- [ ] Dimming behind the scratchpad and console; Hyprland's gap between
-      scratchpad windows.
+- [ ] Dimming behind the scratchpad and console.
 - [ ] A script to rebase the patches onto a new niri release, and a
       `noa-doctor` check for a niri newer than the patches.
 - [ ] Offer the patches to niri.

@@ -411,6 +411,8 @@ class Commands:
             return
         tall = int(logical["height"] * CONSOLE_SHARE)
         wide = min(logical["width"], tall * CONSOLE_BOX)
+        if wide < 1:
+            return  # the output's size isn't known; leave the window as it is
         self.niri.action("set-window-width", "--id", str(wid), str(wide))
         self.niri.action("set-window-height", "--id", str(wid), str(tall))
         self.niri.action("move-floating-window", "--id", str(wid),
@@ -424,15 +426,17 @@ class Commands:
         if wid in self.get_view().state.special_floating:
             self.niri.action("center-window", "--id", str(wid))  # floating in Hyprland too: keeps its size
             return
-        cut = str(-2 * SPECIAL_GAP)
-        self.niri.action("set-window-width", "--id", str(wid), f"{100 / count:.4g}%")
-        self.niri.action("set-window-width", "--id", str(wid), "--", cut)
+        # Hyprland's gaps: SPECIAL_GAP at the edges and between two windows.
+        wide = (width - (count + 1) * SPECIAL_GAP) // count
+        if wide < 1:
+            return  # the output's size isn't known; leave the window as it is
+        self.niri.action("set-window-width", "--id", str(wid), str(wide))
         self.niri.action("set-window-height", "--id", str(wid), "100%")
-        self.niri.action("set-window-height", "--id", str(wid), "--", cut)
+        self.niri.action("set-window-height", "--id", str(wid), "--", str(-2 * SPECIAL_GAP))
         # Placed outright: centring first and nudging after leaves the window
         # where its old size put it.
         self.niri.action("move-floating-window", "--id", str(wid),
-                         "-x", str(SPECIAL_GAP + round(index * width / count)), "-y", str(SPECIAL_GAP))
+                         "-x", str(SPECIAL_GAP + index * (wide + SPECIAL_GAP)), "-y", str(SPECIAL_GAP))
 
     def dsp_togglespecialworkspace(self, arg):
         name = arg.strip() or "special"
