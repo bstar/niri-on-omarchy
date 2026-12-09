@@ -179,7 +179,7 @@ noa-uninstall --config   # also delete ~/.config/niri
 ## The niri fork
 
 The NiriX session runs a fork of niri, <https://github.com/bstar/niri>:
-niri's release plus seven patches, kept in this repository under
+niri's release plus eight patches, kept in this repository under
 `niri/patches` and built from source by `noa-build-niri`. The plain niri
 session runs the distribution's niri and never uses the fork.
 
