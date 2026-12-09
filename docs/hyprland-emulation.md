@@ -279,9 +279,10 @@ workspace lives in the daemon; after a restart, hidden windows are all on the
 scratchpad. On stock niri these dispatches answer that the patch is missing,
 and `noa-hyprd binds` leaves their keys unbound.
 
-Scratchpad windows are laid out as Hyprland lays a special workspace: side by
-side, filling the space below the bar less a 10 pixel gap. A window that was
-floating before it was sent there keeps its size and is centred. What is
+The scratchpad opens as a floating overlay in the middle of the focused
+screen, 60% of its width and 85% of its height (`SPECIAL_SHARE` in
+`commands.py`); several windows share that box side by side. A window that
+was floating before it was sent there keeps its size and is centred. What is
 behind the scratchpad or the console is dimmed by Omarchy's `dim_special`
 (0.6), on a niri with the `dim-behind` patch; the bar stays as it is, as
 under Hyprland. The dimming appears at once, without Hyprland's fade.

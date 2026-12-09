@@ -29,9 +29,10 @@ SPECIAL_SEEDS = {"qconsole": "omarchy-agent --pick"}
 # The Quake console's share of the screen height, and how much wider than tall
 # a single window on it may be: the numbers in qconsole.lua.
 CONSOLE_SHARE, CONSOLE_BOX = 0.5, 2
-# The space Hyprland leaves around the windows of a special workspace:
-# Omarchy's gaps_out.
-SPECIAL_GAP = 10
+# The scratchpad is an overlay in the middle of the screen: its share of the
+# working area's width and height, in percent, and the gap between two
+# windows that share it.
+SPECIAL_SHARE, SPECIAL_GAP = (60, 85), 0.5
 # How dark Hyprland makes what is behind an open special workspace: Omarchy's
 # dim_special (qconsole.lua).
 SPECIAL_DIM = 0.6
@@ -427,25 +428,23 @@ class Commands:
         self.niri.action("move-floating-window", "--id", str(wid),
                          "-x", str((logical["width"] - wide) // 2), "-y", "0")
 
-    def shape_special(self, wid, index, count, width):
-        """A window of a special workspace, as Hyprland lays the workspace
-        over the screen: its windows side by side, filling the space below
-        the bar but for the gaps, centred. Sizes are shares of niri's
-        working area, which is what a floating window's percentage means."""
+    def shape_special(self, wid, index, count):
+        """A window of a special workspace: a floating overlay centred on the
+        screen, SPECIAL_SHARE of it; several windows share that box side by
+        side. Everything is a share of niri's working area (the screen less
+        the bar), which is what a floating window's percentages mean."""
         if wid in self.get_view().state.special_floating:
-            self.niri.action("center-window", "--id", str(wid))  # floating in Hyprland too: keeps its size
+            self.niri.action("center-window", "--id", str(wid))  # was floating already: keeps its size
             return
-        # Hyprland's gaps: SPECIAL_GAP at the edges and between two windows.
-        wide = (width - (count + 1) * SPECIAL_GAP) // count
-        if wide < 1:
-            return  # the output's size isn't known; leave the window as it is
-        self.niri.action("set-window-width", "--id", str(wid), str(wide))
-        self.niri.action("set-window-height", "--id", str(wid), "100%")
-        self.niri.action("set-window-height", "--id", str(wid), "--", str(-2 * SPECIAL_GAP))
-        # Placed outright: centring first and nudging after leaves the window
-        # where its old size put it.
+        share = lambda value: f"{round(value, 2):g}%"
+        across, down = SPECIAL_SHARE
+        wide = (across - (count - 1) * SPECIAL_GAP) / count
+        self.niri.action("set-window-width", "--id", str(wid), share(wide))
+        self.niri.action("set-window-height", "--id", str(wid), share(down))
+        # Placed outright: centring after a resize leaves the window where
+        # its old size put it.
         self.niri.action("move-floating-window", "--id", str(wid),
-                         "-x", str(SPECIAL_GAP + index * (wide + SPECIAL_GAP)), "-y", str(SPECIAL_GAP))
+                         "-x", share((100 - across) / 2 + index * (wide + SPECIAL_GAP)), "-y", share((100 - down) / 2))
 
     def dsp_togglespecialworkspace(self, arg):
         name = arg.strip() or "special"
@@ -464,14 +463,13 @@ class Commands:
             return
         console = name == "qconsole" and len(members) == 1
         tiled = [w["id"] for w in members if w["id"] not in state.special_floating]
-        width = ((state.outputs.get(view.focused_output) or {}).get("logical") or {}).get("width", 0)
 
         def shape(w):
             if console:
                 self.shape_console(w["id"])
             else:
                 index = tiled.index(w["id"]) if w["id"] in tiled else 0
-                self.shape_special(w["id"], index, len(tiled), width)
+                self.shape_special(w["id"], index, len(tiled))
 
         for w in members:
             self.dim(w["id"])
