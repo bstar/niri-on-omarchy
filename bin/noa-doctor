@@ -125,7 +125,12 @@ if [[ -n ${NIRI_SOCKET:-} ]]; then
     else
       ok "no QML script errors from the running shell"
     fi
-    if tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | grep -q "^PATH=.*$project/shims"; then
+    # An entry that is the shims directory, however it is spelled (bin/../shims).
+    shims_on_path=no
+    while read -r entry; do
+      [[ -n $entry && $(realpath -m "$entry") == "$(realpath -m "$project/shims")" ]] && shims_on_path=yes
+    done < <(tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | sed -n 's/^PATH=//p' | tr ':' '\n')
+    if [[ $shims_on_path == yes ]]; then
       ok "the shell has the shims (omarchy-system, omarchy-restart-shell) on PATH"
     else
       fail "the shell's PATH lacks $project/shims; logout and shell restart use Hyprland's commands"
