@@ -29,6 +29,9 @@ SPECIAL_SEEDS = {"qconsole": "omarchy-agent --pick"}
 # The Quake console's share of the screen height, and how much wider than tall
 # a single window on it may be: the numbers in qconsole.lua.
 CONSOLE_SHARE, CONSOLE_BOX = 0.5, 2
+# The space Hyprland leaves around the windows of a special workspace:
+# Omarchy's gaps_out.
+SPECIAL_GAP = 10
 LUA_DISPATCH = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lua", "dispatch.lua")
 
 
@@ -394,6 +397,24 @@ class Commands:
         self.niri.action("move-floating-window", "--id", str(wid),
                          "-x", str((logical["width"] - wide) // 2), "-y", "0")
 
+    def shape_special(self, wid, index, count, width):
+        """A window of a special workspace, as Hyprland lays the workspace
+        over the screen: its windows side by side, filling the space below
+        the bar but for the gaps, centred. Sizes are shares of niri's
+        working area, which is what a floating window's percentage means."""
+        if wid in self.get_view().state.special_floating:
+            self.niri.action("center-window", "--id", str(wid))  # floating in Hyprland too: keeps its size
+            return
+        cut = str(-2 * SPECIAL_GAP)
+        self.niri.action("set-window-width", "--id", str(wid), f"{100 / count:.4g}%")
+        self.niri.action("set-window-width", "--id", str(wid), "--", cut)
+        self.niri.action("set-window-height", "--id", str(wid), "100%")
+        self.niri.action("set-window-height", "--id", str(wid), "--", cut)
+        # Placed outright: centring first and nudging after leaves the window
+        # where its old size put it.
+        self.niri.action("move-floating-window", "--id", str(wid),
+                         "-x", str(SPECIAL_GAP + round(index * width / count)), "-y", str(SPECIAL_GAP))
+
     def dsp_togglespecialworkspace(self, arg):
         name = arg.strip() or "special"
         view = self.get_view()
@@ -409,15 +430,28 @@ class Commands:
                 if not w.get("is_hidden"):
                     self.hide(w["id"])
             return
+        console = name == "qconsole" and len(members) == 1
+        tiled = [w["id"] for w in members if w["id"] not in state.special_floating]
+        width = ((state.outputs.get(view.focused_output) or {}).get("logical") or {}).get("width", 0)
+
+        def shape(w):
+            if console:
+                self.shape_console(w["id"])
+            else:
+                index = tiled.index(w["id"]) if w["id"] in tiled else 0
+                self.shape_special(w["id"], index, len(tiled), width)
+
         for w in members:
             if focused and w.get("workspace_id") != focused["id"]:
-                # Moving a hidden window shows it.
+                # Moving a hidden window shows it; its size is a share of
+                # the screen it is on, so it is shaped once it is here.
                 self.niri.request({"Action": {"MoveWindowToWorkspace": {
                     "window_id": w["id"], "reference": {"Id": focused["id"]}, "focus": False}}})
-            elif w.get("is_hidden"):
-                self.hide(w["id"], False)
-        if name == "qconsole" and len(members) == 1:
-            self.shape_console(members[0]["id"])
+                shape(w)
+            else:
+                shape(w)  # before it shows, so it doesn't jump
+                if w.get("is_hidden"):
+                    self.hide(w["id"], False)
         self.niri.action("focus-window", "--id", str(members[-1]["id"]))
 
     def window_opened(self, window):
@@ -439,6 +473,10 @@ class Commands:
             if not view.focused_window:
                 return
             wid = view.focused_window["id"]
+        window = view.state.windows.get(wid) or {}
+        if wid not in view.state.special:
+            # What it was before: a floating window keeps its size there.
+            (view.state.special_floating.add if window.get("is_floating") else view.state.special_floating.discard)(wid)
         if follow:
             self.niri.action("move-window-to-floating", "--id", str(wid))
         else:

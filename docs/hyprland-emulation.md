@@ -264,8 +264,10 @@ workspace lives in the daemon; after a restart, hidden windows are all on the
 scratchpad. On stock niri these dispatches answer that the patch is missing,
 and `noa-hyprd binds` leaves their keys unbound.
 
-There is no dimming behind the console and windows keep their floating size on
-the scratchpad rather than filling the screen.
+Scratchpad windows are laid out as Hyprland lays a special workspace: side by
+side, filling the space below the bar less a 10 pixel gap. A window that was
+floating before it was sent there keeps its size and is centred. There is no
+dimming behind the scratchpad or the console.
 
 ## The patched niri
 
