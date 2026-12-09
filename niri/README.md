@@ -9,6 +9,20 @@ They are developed in a fork of niri, <https://github.com/bstar/niri>: one
 branch per patch (`noa-hide-window`, `noa-release-binds`, ...), stacked, with
 `noa` on top.
 
+## Moving to a new niri release
+
+`noa-doctor` warns when the distribution's niri is newer than the release in
+`base`. With a checkout of the fork in `~/projects/niri` (or `NOA_NIRI_FORK`):
+
+```sh
+noa-rebase-niri v26.10      # rebase every branch, rewrite patches/ and base
+noa-build-niri              # build it; then log into NiriX and try it
+```
+
+If a patch no longer applies, the rebase stops in the fork. Fix it there,
+`git rebase --continue`, then `noa-rebase-niri --export v26.10`. Afterwards
+commit `niri/` here and push the fork's branches with `--force-with-lease`.
+
 ## License
 
 These patches are changes to [niri](https://github.com/niri-wm/niri) and are

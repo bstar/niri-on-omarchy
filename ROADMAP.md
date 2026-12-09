@@ -13,12 +13,9 @@ its section below.
    the global shortcuts from real keys. These need a person at the keyboard.
 3. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
    as Hyprland does.
-4. **Keeping the fork current.** A script that rebases the patch branches
-   onto a new niri release, re-exports `niri/patches` and builds, and a check
-   in `noa-doctor` for a niri newer than the patches.
-5. **A binary package of the patched niri**, built in CI from the fork, so
+4. **A binary package of the patched niri**, built in CI from the fork, so
    NiriX installs without a Rust toolchain.
-6. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+5. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
    ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
    maintainers about the name.
@@ -104,8 +101,8 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [ ] A binary package of the patched niri, so installing needs no Rust
       toolchain.
 - [ ] Dimming behind the scratchpad and console.
-- [ ] A script to rebase the patches onto a new niri release, and a
-      `noa-doctor` check for a niri newer than the patches.
+- [x] A script to rebase the patches onto a new niri release
+      (`noa-rebase-niri`); `noa-doctor` warns when niri is newer than them.
 - [ ] Offer the patches to niri.
 
 ## 4. Release

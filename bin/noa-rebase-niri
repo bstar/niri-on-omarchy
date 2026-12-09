@@ -1,0 +1,70 @@
+#!/bin/bash
+
+# Move the niri patches to a new niri release.
+#
+#   noa-rebase-niri <tag>            rebase the fork's branches onto <tag>,
+#                                    then write niri/patches and niri/base
+#   noa-rebase-niri --export [<tag>] only write niri/patches and niri/base from
+#                                    the fork as it is (after fixing a conflict)
+#
+# The patches live in a checkout of the fork, one branch each, stacked, with
+# `noa` on top (see niri/README.md). The checkout is $NOA_NIRI_FORK, or
+# ~/projects/niri. This rebases the whole stack in one go and keeps each
+# branch on its commit. It doesn't build, commit or push: afterwards run
+# noa-build-niri, try the session, then commit niri/ here and push the fork's
+# branches with --force-with-lease.
+
+set -euo pipefail
+
+project="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+fork=${NOA_NIRI_FORK:-$HOME/projects/niri}
+upstream=${NOA_NIRI_UPSTREAM:-https://github.com/niri-wm/niri}
+top=noa
+
+die() { echo "noa-rebase-niri: $*" >&2; exit 1; }
+
+export_only=false
+if [[ ${1:-} == --export ]]; then
+  export_only=true
+  shift
+fi
+tag=${1:-}
+$export_only && [[ -z $tag ]] && tag=$(cat "$project/niri/base")
+[[ -n $tag ]] || { sed -n '3,9s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+
+git -C "$fork" rev-parse --verify --quiet "$top" >/dev/null || die "no '$top' branch in $fork (set NOA_NIRI_FORK to the fork's checkout)"
+[[ -z $(git -C "$fork" status --porcelain --untracked-files=no) ]] || die "$fork has uncommitted changes"
+[[ ! -d $(git -C "$fork" rev-parse --git-path rebase-merge) ]] || die "a rebase is under way in $fork; finish it (git rebase --continue), then: noa-rebase-niri --export $tag"
+
+if ! $export_only; then
+  old=$(cat "$project/niri/base")
+  git -C "$fork" rev-parse --verify --quiet "refs/tags/$old" >/dev/null || die "the fork has no tag $old, the release the patches are on"
+  git -C "$fork" fetch --quiet "$upstream" "refs/tags/$tag:refs/tags/$tag" || die "niri has no tag $tag"
+  echo "Rebasing $(git -C "$fork" rev-list --count "$old..$top") patches from $old onto $tag"
+  git -C "$fork" checkout --quiet "$top"
+  if ! git -C "$fork" rebase --quiet --update-refs --onto "$tag" "$old" "$top"; then
+    cat >&2 <<EOF
+
+A patch doesn't apply to $tag. In $fork: fix the files git names, then
+  git add <files> && git rebase --continue
+and when the rebase is done:
+  noa-rebase-niri --export $tag
+To give up: git rebase --abort
+EOF
+    exit 1
+  fi
+fi
+
+git -C "$fork" merge-base --is-ancestor "$tag" "$top" || die "'$top' isn't built on $tag"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+git -C "$fork" format-patch --quiet --output-directory "$out" "$tag..$top"
+count=$(ls "$out" | wc -l)
+((count > 0)) || die "no commits between $tag and $top"
+rm -f "$project"/niri/patches/*.patch
+cp "$out"/*.patch "$project/niri/patches/"
+printf '%s\n' "$tag" > "$project/niri/base"
+
+echo "Wrote $count patches on $tag to niri/patches."
+echo "Next: noa-build-niri, log into NiriX, then commit niri/ and push the fork:"
+echo "  git -C $fork push --force-with-lease fork $(git -C "$fork" branch --list 'noa*' --format='%(refname:short)' | tr '\n' ' ')"

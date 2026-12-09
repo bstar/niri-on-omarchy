@@ -218,6 +218,7 @@ The fork is optional and safe to try:
 | `noa-doctor` | Read-only health check. `--accept` records a new baseline. |
 | `noa-login` | Install or remove the session choice on the greetd login screen (run with sudo). |
 | `noa-build-niri` | Build niri with the project's patches. `--check` reports whether the build is current. |
+| `noa-rebase-niri <tag>` | Move the niri patches to a new niri release, from a checkout of the fork. |
 | `noa-niri` | The niri the session runs: patched in NiriX, the distribution's otherwise. Takes any niri subcommand. |
 | `noa-hyprd` | The Hyprland emulation daemon. `noa-hyprd binds` reports how Omarchy's binds translate. |
 | `noa-theme-sync` | Regenerate `~/.config/niri/theme.kdl` from the current Omarchy theme. |
