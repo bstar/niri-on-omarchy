@@ -185,6 +185,11 @@ class Rules(unittest.TestCase):
         sent = [("request", {"GlobalShortcut": {"name": "omarchy:menu.root"}})]
         self.assertEqual(binds.kdl_action(sent, {}), 'global-shortcut "omarchy:menu.root"')
 
+    def test_an_index_is_a_number_in_the_config(self):
+        # niri refuses focus-window-in-column "2"
+        self.assertEqual(binds.kdl_action([("action", ["focus-window-in-column", "2"])], {}), "focus-window-in-column 2")
+        self.assertEqual(binds.kdl_action([("action", ["set-column-width", "50%"])], {}), 'set-column-width "50%"')
+
     def test_pin_with_the_patched_niri(self):
         found, tally = rules.window_rules([[{"match": {"title": "PiP"}, "float": True, "pin": True}]], {"pin-window"})
         self.assertEqual(found[0]["lines"], ["open-floating true", "open-pinned true"])

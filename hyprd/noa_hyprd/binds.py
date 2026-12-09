@@ -135,6 +135,10 @@ def kdl_string(value):
     return json.dumps(str(value), ensure_ascii=False)
 
 
+# Actions whose argument niri's config takes as a number, not a string.
+INDEX_ACTIONS = {"focus-window-in-column", "focus-column", "move-column-to-index"}
+
+
 def kdl_action(sent, workspaces):
     """What the daemon would send, as the action of a bind in niri's config;
     None when a bind can't say it. `workspaces` maps niri ids to names."""
@@ -155,6 +159,8 @@ def kdl_action(sent, workspaces):
                 props.append(f"{word[2:]}={rest.pop(0)}")
             else:
                 words.append(word)
+        if name in INDEX_ACTIONS and all(w.isdigit() for w in words):
+            return " ".join([name] + words + props)
         return " ".join([name] + [kdl_string(w) for w in words] + props)
     if kind == "request" and len(what) == 1:
         name, args = next(iter(what.items()))
