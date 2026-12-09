@@ -243,6 +243,21 @@ started with.
 | `NOA_HYPRD_KDL` | where `--session` keeps the generated config |
 | `NOA_HYPRD_DEBUG=1` | log every request, with the process that sent it |
 
+## `hyprctl binds`
+
+`binds` lists the binds the session really has, which is what Omarchy's
+keybindings menu (`omarchy-menu-keybindings`) shows:
+
+- the binds the generated config gives niri, with Omarchy's descriptions;
+- Alt+Tab and its kin, which niri's own switcher does;
+- the keys `share/niri/omarchy.kdl` keeps for a niri action, described by
+  that action (`Mod+O` is "Overview", not Hyprland's "Pop window out").
+
+A bind niri can't do is not listed. Every bind is reported as Hyprland
+reports one made from Lua (`dispatcher: __lua`, the keys as written); the
+menu reads commands from the config itself. Binds in your own niri config are
+not in the list.
+
 ## Special workspaces (scratchpad, Quake console)
 
 Hyprland lays a special workspace over whatever is showing. niri has no
@@ -347,7 +362,7 @@ floating window on top.
   keys. From `hyprctl`, `cyclenext` walks the columns of the workspace.
 - **Not translated yet:** `send_key_state` (Omarchy's universal copy and
   paste), `layout`, `set_prop`, lowering a window (`alter_zorder` `bottom`),
-  release binds that call Lua, `binds`, `layers`.
+  release binds that call Lua, `layers`.
 
 ## Tests
 

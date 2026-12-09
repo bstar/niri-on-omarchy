@@ -385,6 +385,69 @@ def kdl(rep, outputs=None, own_outputs=()):
     return "\n".join(out)
 
 
+def key_id(key):
+    """A niri key, however its modifiers are ordered and cased."""
+    parts = str(key).lower().split("+")
+    return "+".join(sorted(parts[:-1]) + parts[-1:])
+
+
+HYPR_MODS = {"SHIFT": 1, "CTRL": 4, "CONTROL": 4, "ALT": 8, "SUPER": 64}
+
+
+def hypr_binds(rep, native=None):
+    """The binds that work in this session, as `hyprctl binds` lists them.
+    Left out: the ones niri can't do, so a list of keys doesn't promise any
+    that do nothing. `native`: `niriconfig.native_keys`, the keys that
+    niri-on-omarchy's defaults keep for a niri action. Those are listed as
+    what they do here, which isn't always what Hyprland has on the key.
+
+    Every bind is reported the way Hyprland reports one made from Lua: the
+    keys as written and `__lua` for what it runs. Omarchy's keybindings menu
+    reads the rest from the config itself."""
+    def entry(keys, description, locked=False, release=False, repeating=False):
+        parts = [part.strip() for part in str(keys).split("+")]
+        return {
+            "locked": locked, "mouse": parts[-1].lower().startswith("mouse:"), "release": release,
+            "repeat": repeating, "longPress": False, "non_consuming": False,
+            "has_description": bool(description),
+            "modmask": sum({HYPR_MODS[part.upper()] for part in parts if part.upper() in HYPR_MODS}),
+            "submap": "", "submap_universal": False, "key": str(keys), "keycode": 0, "catch_all": False,
+            "description": description, "dispatcher": "__lua", "arg": "",
+        }
+
+    native = dict(native or {})
+    out, seen = [], set()
+    for b in rep["binds"]:
+        key = b["niri_key"]
+        if not key or (key.lower(), b["release"]) in seen:
+            continue  # niri has one bind a key; the first is the one it got
+        if key_id(key) in native:
+            if not b["release"]:
+                seen.add((key.lower(), False))
+                out.append(entry(b["keys"], native.pop(key_id(key))[1], repeating=True))
+            continue
+        if b["status"] != "builtin" and not (b["kdl"] and not b["notes"] and b["status"] in ("niri", "host", "daemon")):
+            continue
+        seen.add((key.lower(), b["release"]))
+        out.append(entry(b["keys"], b["description"], b["locked"], b["release"], b["repeating"]))
+    for key, description in native.values():  # the ones Hyprland has nothing on
+        parts = key.split("+")
+        hypr = [{"Mod": "SUPER"}.get(part, part.upper()) for part in parts[:-1]] + [parts[-1].upper()]
+        out.append(entry(" + ".join(hypr), description, repeating=True))
+    return out
+
+
+def hypr_binds_text(listed):
+    """`hyprctl binds` without -j."""
+    out = []
+    for b in listed:
+        flags = "".join(letter for letter, name in (("l", "locked"), ("r", "release"), ("e", "repeat"), ("m", "mouse")) if b[name])
+        out.append(f"bind{flags}\n\tmodmask: {b['modmask']}\n\tsubmap: {b['submap']}\n\tkey: {b['key']}\n"
+                   f"\tkeycode: {b['keycode']}\n\tcatchall: {str(b['catch_all']).lower()}\n"
+                   f"\tdescription: {b['description']}\n\tdispatcher: {b['dispatcher']}\n\targ: {b['arg']}\n")
+    return "\n".join(out)
+
+
 def session_state():
     """Workspaces and outputs of the running niri, read only; empty without one."""
     state = State()

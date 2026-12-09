@@ -48,8 +48,11 @@ class NiriConfig(unittest.TestCase):
         defaults = os.path.join(self.dir.name, "omarchy.kdl")
         with open(defaults, "w") as f:
             f.write('binds {\n    Mod+w { toggle-overview; }\n    Mod+Return { spawn "foot"; }\n}\n')
-        self.assertEqual(niriconfig.native_keys(defaults), {"mod+w"})
-        text, files = niriconfig.render("noa-x", "26.04", self.entry, defaults)
+        self.assertEqual(niriconfig.native_keys(defaults), {"mod+w": ("Mod+w", "Toggle overview")})
+        listed = []
+        text, files = niriconfig.render("noa-x", "26.04", self.entry, defaults, listed=listed)
+        self.assertEqual([(b["key"], b["description"]) for b in listed],
+                         [("SUPER + RETURN", ""), ("SUPER + W", "Toggle overview"), ("SUPER + Z", "")])
         self.assertNotIn("{ close-window; }", text)
         self.assertIn("// left out: SUPER + W", text)
         self.assertIn('Mod+Return repeat=false { spawn-sh "kitty"; }', text)

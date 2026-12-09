@@ -166,12 +166,16 @@ class Daemon:
         seen, first = None, True
         while True:
             try:
-                text, files = await asyncio.to_thread(niriconfig.render, signature(), version, os.environ.get("NOA_HYPRD_CONFIG"))
+                listed = []
+                text, files = await asyncio.to_thread(niriconfig.render, signature(), version,
+                                                      os.environ.get("NOA_HYPRD_CONFIG"), listed=listed)
                 wrong = await asyncio.to_thread(niriconfig.problem, text)
                 if wrong:
                     # Keep the part every command needs, drop the rest.
                     log(f"noa-hyprd: niri refuses the generated config, left out: {wrong}")
                     text = niriconfig.head(signature(), version)
+                    listed = []
+                self.commands.binds = listed
                 if await asyncio.to_thread(niriconfig.write, path, text):
                     log(f"noa-hyprd: wrote {path}")
                 seen = niriconfig.stamps(files)

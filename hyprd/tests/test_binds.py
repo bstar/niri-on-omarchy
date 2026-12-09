@@ -123,6 +123,22 @@ class Static(unittest.TestCase):
         self.assertIn("// left out: SUPER + G", text)
         self.assertIn("// left out: SUPER + F9", text)
 
+    def test_hyprctl_binds_lists_what_works(self):
+        native = {"mod+w": ("Mod+W", "Overview"), "mod+r": ("Mod+R", "Switch preset column width")}
+        listed = {b["key"]: b for b in binds.hypr_binds(self.report, native)}
+        self.assertEqual(listed["SUPER + RETURN"]["description"], "Terminal")
+        self.assertEqual(listed["SUPER + RETURN"]["modmask"], 64)
+        self.assertEqual(listed["SUPER + SHIFT + code:20"]["modmask"], 65)
+        self.assertEqual(listed["SUPER + RETURN"]["dispatcher"], "__lua")
+        self.assertNotIn("SUPER + G", listed, "a bind niri can't do isn't promised")
+        self.assertNotIn("SUPER + F9", listed)
+        self.assertEqual(listed["SUPER + W"]["description"], "Overview", "a key the defaults keep says what it does here")
+        self.assertEqual(listed["SUPER + R"]["description"], "Switch preset column width", "also with nothing on it in Hyprland")
+        self.assertEqual(len(listed), len(binds.hypr_binds(self.report, native)), "one bind a key")
+        text = binds.hypr_binds_text(list(listed.values()))
+        self.assertIn("bind\n\tmodmask: 64\n\tsubmap: \n\tkey: SUPER + RETURN\n\tkeycode: 0\n\tcatchall: false\n"
+                      "\tdescription: Terminal\n\tdispatcher: __lua\n\targ: \n", text)
+
     def test_numbered_workspace_is_bound_by_name_when_niri_has_it(self):
         state = State()
         state.apply({"WorkspacesChanged": {"workspaces": [

@@ -221,6 +221,14 @@ class Requests(Harness):
         self.assertEqual(json.loads(self.commands.handle("j/devices"))["keyboards"][0]["active_keymap"], "English (US)")
         self.assertEqual(json.loads(self.commands.handle("j/version"))["tag"], "niri 26.04")
 
+    def test_binds_answers_what_the_daemon_generated(self):
+        from noa_hyprd import binds
+        self.commands.binds = binds.hypr_binds({"binds": []}, {"mod+o": ("Mod+O", "Overview")})
+        self.assertEqual(json.loads(self.commands.handle("j/binds"))[0]["key"], "SUPER + O")
+        self.assertTrue(self.commands.handle("binds").startswith("binde\n\tmodmask: 64\n"), "niri repeats a bind unless told not to")
+        self.commands.binds = []
+        self.assertEqual(self.commands.handle("j/binds"), "[]")
+
     def test_batch(self):
         parts = self.commands.handle("[[BATCH]]j/workspaces;j/clients").split("\n\n\n")
         self.assertEqual([len(json.loads(p)) for p in parts], [5, 3])

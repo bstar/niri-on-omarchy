@@ -40,18 +40,16 @@ DEFAULTS = os.path.join(os.path.dirname(BIN), "share", "niri", "omarchy.kdl")
 BIND = re.compile(r"^\s+([A-Za-z0-9_+]+)\s[^{]*\{\s*([a-z-]+)")
 
 
-def key_id(key):
-    """A niri key, however its modifiers are ordered and cased."""
-    parts = str(key).lower().split("+")
-    return "+".join(sorted(parts[:-1]) + parts[-1:])
+key_id = binds.key_id
 
 
 def native_keys(path=DEFAULTS):
     """The keys this project's own niri defaults bind to a niri action, not to
     a command. Those are niri's way of doing what the Hyprland bind on the
     same key does with a Hyprland-only script, or have no Hyprland
-    counterpart, so they stay."""
-    keys, inside = set(), False
+    counterpart, so they stay. By key id: the key as written and what to
+    call the bind, its overlay title or else its action."""
+    keys, inside = {}, False
     try:
         with open(path) as f:
             for line in f:
@@ -60,7 +58,10 @@ def native_keys(path=DEFAULTS):
                 elif line.startswith("}"):
                     inside = False
                 elif inside and (found := BIND.match(line)) and not found.group(2).startswith("spawn"):
-                    keys.add(key_id(found.group(1)))
+                    title = re.search(r'hotkey-overlay-title="([^"]*)"', line)
+                    action = line[line.index("{") + 1:].split(";")[0].replace('"', "").strip()
+                    keys[key_id(found.group(1))] = (
+                        found.group(1), title.group(1) if title else " ".join([found.group(2).replace("-", " ").capitalize()] + action.split()[1:]))
     except OSError:
         pass
     return keys
@@ -81,13 +82,16 @@ def own_outputs(config_dir=None):
     return names
 
 
-def render(signature, version, entry=None, defaults=DEFAULTS, config_dir=None):
-    """The file's text and the files it was made from."""
+def render(signature, version, entry=None, defaults=DEFAULTS, config_dir=None, listed=None):
+    """The file's text and the files it was made from. `listed`: a list to
+    fill with the binds the session then has, as `hyprctl binds` gives them."""
     entry = os.path.expanduser(entry or binds.ENTRY)
     state = binds.session_state()
     record = binds.load(entry, features=state.features)
     rep = binds.report(record, state, entry)
     kept = native_keys(defaults)
+    if listed is not None:
+        listed[:] = binds.hypr_binds(rep, kept)
     for b in rep["binds"]:
         if b.get("niri_key") and key_id(b["niri_key"]) in kept:
             b["notes"] = list(b["notes"]) + ["niri-on-omarchy's defaults bind this key to a niri action"]

@@ -75,6 +75,8 @@ class Commands:
         self.log = log or (lambda message: print(message, file=sys.stderr, flush=True))
         self.misses = {}
         self.host = None  # the live Lua host, when the daemon has one
+        self.binds = None  # what `binds` answers; the daemon sets it with the config it writes
+        self.flags = ""
 
     def handle(self, raw):
         answers = [self.run(flags, command) for flags, command in split_request(raw)]
@@ -89,6 +91,7 @@ class Commands:
         try:
             if handler is None:
                 raise Unsupported()
+            self.flags = flags
             result = handler(args, command[len(name):].strip())
         except Unsupported as e:
             self.miss(command, str(e))
@@ -156,6 +159,20 @@ class Commands:
         if args[:1] == ["animations:enabled"]:
             return {"option": "animations:enabled", "int": 1, "set": True}
         return "no such option"  # Hyprland's answer for an option it doesn't have
+
+    def cmd_binds(self, args, rest):
+        """The binds this session has. Without a generated config (the daemon
+        run by hand) that is what the Hyprland config would give it."""
+        from . import binds, niriconfig  # they import this module
+        listed = self.binds
+        if listed is None:
+            state = self.get_view().state
+            try:
+                rep = binds.report(binds.load(features=state.features), state)
+            except RuntimeError as e:
+                raise Unsupported(str(e))
+            listed = binds.hypr_binds(rep, niriconfig.native_keys())
+        return listed if "j" in self.flags else binds.hypr_binds_text(listed)
 
     def cmd_configerrors(self, args, rest):
         return []
