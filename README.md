@@ -5,6 +5,7 @@ as an extra session on a stock [Omarchy](https://omarchy.org) install, with
 the Omarchy shell, themes, menus and keybindings carried over. Hyprland stays
 installed and untouched, one choice away at the login screen.
 
+[![CI](https://github.com/bstar/niri-on-omarchy/actions/workflows/ci.yml/badge.svg)](https://github.com/bstar/niri-on-omarchy/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > [!WARNING]

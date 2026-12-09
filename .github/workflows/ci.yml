@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests and script checks
+    runs-on: ubuntu-latest
+    # Arch, as Omarchy is: the same python, lua and niri a user has.
+    container: archlinux:latest
+    steps:
+      - name: Install what the tests use
+        run: pacman -Syu --noconfirm --needed git python lua niri
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: cd hyprd && python -m unittest discover -s tests -v
+      - name: Shell scripts parse
+        run: |
+          for f in bin/* shims/* login/noa-*; do
+            case "$(head -n1 "$f")" in
+              '#!/bin/bash'*) bash -n "$f" ;;
+              '#!/bin/sh'*) sh -n "$f" ;;
+              '#!/usr/bin/python3'*) python -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ;;
+            esac
+          done
+      - name: Shared niri config is valid
+        run: |
+          printf 'include "%s/share/niri/omarchy.kdl"\n' "$PWD" > /tmp/config.kdl
+          niri validate -c /tmp/config.kdl
+
+  patches:
+    name: niri patches apply
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the series to the niri release it is based on
+        run: |
+          base=$(cat niri/base)
+          git clone --quiet --depth 1 --branch "$base" https://github.com/niri-wm/niri /tmp/niri
+          git -C /tmp/niri -c user.name=ci -c user.email=ci@localhost am --quiet "$PWD"/niri/patches/*.patch
+          git -C /tmp/niri log --oneline | head -n 8
