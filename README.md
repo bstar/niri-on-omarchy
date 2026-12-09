@@ -30,18 +30,56 @@ and is not endorsed by its maintainers.
    outside Hyprland are kept small, safe on Hyprland, and offered upstream.
    Everything niri-specific stays in this project.
 5. **Official packages only.** Dependencies come from the Arch repositories.
+   The one exception is optional: NiriX's patched niri, built from source
+   (see "The niri fork").
 
 ## Scope
 
 | Area | Plan |
 |---|---|
-| Session | An optional Hyprland/niri choice on Omarchy's login screen (greetd since Omarchy 4.6.0, SDDM before). Autologin starts the session you used last. |
+| Session | An optional Hyprland/niri/NiriX choice on Omarchy's login screen (greetd since Omarchy 4.6.0, SDDM before). Autologin starts the session you used last. |
 | Keybindings | Generated from Omarchy's binds, with a reviewed collision map. See [docs/keybindings.md](docs/keybindings.md). |
 | Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`. |
 | Shell | The Omarchy Quickshell, plus niri backends for workspaces, windows, monitors and keyboard layout. See [docs/shell-compatibility.md](docs/shell-compatibility.md). |
 | Stand-ins | Until the upstream shell fixes land: fuzzel, swayosd, swayidle, wlsunset. |
 | X11 apps | `xwayland-satellite`, which niri starts automatically. |
 | Portals | `xdg-desktop-portal-gnome`, configured for the niri session only. |
+
+## The niri fork
+
+The NiriX session runs a fork of niri, <https://github.com/bstar/niri>:
+niri's release plus seven patches, kept in this repository under
+`niri/patches` and built from source by `noa-build-niri`. The plain niri
+session runs the distribution's niri and never uses the fork.
+
+Stock niri can already do most of what Omarchy's Hyprland config asks for.
+The fork adds the parts that have no counterpart in niri, so Omarchy's own
+config, shell and plugins run unchanged instead of being rewritten for niri:
+
+| With the fork | Patch |
+|---|---|
+| The scratchpad and the Quake-style console | `hide-window` |
+| Push-to-talk and other binds that run when a key is released | `release-binds` |
+| Pinned windows: picture-in-picture, the webcam, Omarchy's pop-out | `pin-window` |
+| Games and video players keep the screen awake, as their Hyprland rules say | `idle-inhibit` |
+| Shell popups and the dock menu close on a click outside, with no shell patch | `focus-grab` |
+| Menus, panels, volume and brightness keys reach the shell directly, without starting a process per key press | `global-shortcuts` |
+
+On this machine that is about 240 of Omarchy's binds on the fork against 184
+on stock niri. niri reports the patches it carries in its version string, so
+the daemon uses exactly what the running niri has and leaves the rest out.
+
+The fork is optional and safe to try. It installs to
+`~/.local/lib/niri-on-omarchy`, next to the distribution's niri package, not
+over it. If it is missing or fails to start, NiriX runs the distribution's
+niri with the features above left out, and `noa-doctor` says which niri is
+running and whether the build matches the patches. Each patch is one branch
+in the fork, small and written to be offered to niri upstream; a patch is
+dropped here once niri has it.
+
+The patches are GPL-3.0-or-later, like niri. See
+[niri/README.md](niri/README.md) and
+[Hyprland emulation](docs/hyprland-emulation.md#the-patched-niri).
 
 ## Documents
 
