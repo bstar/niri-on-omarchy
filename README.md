@@ -195,6 +195,7 @@ config, shell and plugins run unchanged instead of being rewritten for niri:
 | Games and video players keep the screen awake, as their Hyprland rules say | `idle-inhibit` |
 | Shell popups and the dock menu close on a click outside, with no shell patch | `focus-grab` |
 | Menus, panels, volume and brightness keys reach the shell directly, without starting a process per key press | `global-shortcuts` |
+| The windows behind the scratchpad and the console are dimmed | `dim-behind` |
 
 On the author's setup that is about 240 of Omarchy's binds on the fork
 against 184 on stock niri. niri reports the patches it carries in its version

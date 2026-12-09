@@ -1,7 +1,7 @@
 From 2cb93502928ba41b15539bda9f875e5677fa57e4 Mon Sep 17 00:00:00 2001
 From: bstar <92905+bstar@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:17:41 -0500
-Subject: [PATCH 6/7] Add the hyprland-global-shortcuts-v1 protocol
+Subject: [PATCH 6/8] Add the hyprland-global-shortcuts-v1 protocol
 
 Clients register named shortcuts, and the new global-shortcut action
 (in binds and over IPC) sends a press and a release to the one it names.

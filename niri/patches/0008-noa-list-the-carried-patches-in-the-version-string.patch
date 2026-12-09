@@ -1,7 +1,7 @@
-From 4899a21697fed9bb2f8bf553c60248116f855c8d Mon Sep 17 00:00:00 2001
+From 1335f8efb07985519a90bd1227293e5894f687c3 Mon Sep 17 00:00:00 2001
 From: bstar <92905+bstar@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:17:41 -0500
-Subject: [PATCH 7/7] noa: list the carried patches in the version string
+Subject: [PATCH 8/8] noa: list the carried patches in the version string
 
 Clients ask for the version over IPC and read the features after +noa.
 This commit stays on the integration branch; the feature branches are
@@ -9,14 +9,14 @@ what would go upstream.
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 ---
- src/utils/mod.rs | 16 ++++++++++++++++
- 1 file changed, 16 insertions(+)
+ src/utils/mod.rs | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
 
 diff --git a/src/utils/mod.rs b/src/utils/mod.rs
-index bbeac5bc..adacc68c 100644
+index bbeac5bc..1a472648 100644
 --- a/src/utils/mod.rs
 +++ b/src/utils/mod.rs
-@@ -140,7 +140,23 @@ impl ResizeEdge {
+@@ -140,7 +140,24 @@ impl ResizeEdge {
      }
  }
  
@@ -30,6 +30,7 @@ index bbeac5bc..adacc68c 100644
 +    "idle-inhibit",
 +    "focus-grab",
 +    "global-shortcuts",
++    "dim-behind",
 +];
 +
  pub fn version() -> String {

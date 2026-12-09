@@ -281,15 +281,17 @@ and `noa-hyprd binds` leaves their keys unbound.
 
 Scratchpad windows are laid out as Hyprland lays a special workspace: side by
 side, filling the space below the bar less a 10 pixel gap. A window that was
-floating before it was sent there keeps its size and is centred. There is no
-dimming behind the scratchpad or the console.
+floating before it was sent there keeps its size and is centred. What is
+behind the scratchpad or the console is dimmed by Omarchy's `dim_special`
+(0.6), on a niri with the `dim-behind` patch; the bar stays as it is, as
+under Hyprland. The dimming appears at once, without Hyprland's fade.
 
 ## The patched niri
 
 A few things Omarchy relies on have no counterpart in stock niri. They are
 patches on niri's release, kept in `niri/patches` (the release is named in
 `niri/base`), and that niri ends its version with the patches it carries:
-`26.04 (...) +noa(hide-window,release-binds,pin-window,idle-inhibit,focus-grab,global-shortcuts)`. The daemon and `noa-hyprd binds`
+`26.04 (...) +noa(hide-window,release-binds,pin-window,idle-inhibit,focus-grab,global-shortcuts,dim-behind)`. The daemon and `noa-hyprd binds`
 read this from niri's `Version` request, and leave out what the running niri
 can't do.
 
@@ -315,6 +317,7 @@ top adding the version string. `git format-patch <base>..noa` writes
 | `idle-inhibit` | the `idle-inhibit` window rule: `"always"`, `"focus"`, `"fullscreen"`, `"off"` | `idle_inhibit` rules (games, Steam, Moonlight, the `noidle` tag) |
 | `focus-grab` | the `hyprland-focus-grab-v1` protocol | `HyprlandFocusGrab` in the shell: popups and the dock menu close on a click outside, without the shell patch that swaps in an xdg-popup grab |
 | `global-shortcuts` | the `hyprland-global-shortcuts-v1` protocol and the `global-shortcut` action that triggers a registered shortcut | `global` and `hl.dsp.global`: 49 of Omarchy's binds (menus, panels, volume, brightness) reach the shell's `GlobalShortcut`s without spawning a process |
+| `dim-behind` | the `set-window-dim-behind` action: a floating window darkens what is behind it on its workspace | Hyprland's `dim_special`: the scratchpad and the console stand out from the windows under them |
 
 A release bind is chosen when its key goes down and runs when it comes up,
 whichever modifiers are held by then. Hyprland's `transparent` has no

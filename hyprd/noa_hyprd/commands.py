@@ -32,6 +32,9 @@ CONSOLE_SHARE, CONSOLE_BOX = 0.5, 2
 # The space Hyprland leaves around the windows of a special workspace:
 # Omarchy's gaps_out.
 SPECIAL_GAP = 10
+# How dark Hyprland makes what is behind an open special workspace: Omarchy's
+# dim_special (qconsole.lua).
+SPECIAL_DIM = 0.6
 LUA_DISPATCH = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lua", "dispatch.lua")
 
 
@@ -393,6 +396,12 @@ class Commands:
                 raise Unsupported("special workspaces need niri with the hide-window patch") from e
             raise
 
+    def dim(self, wid, amount=SPECIAL_DIM):
+        """Darken what is behind a window while it shows, as Hyprland does
+        behind a special workspace. Without the patch nothing is dimmed."""
+        if "dim-behind" in self.get_view().state.features:
+            self.niri.request({"Action": {"SetWindowDimBehind": {"id": wid, "amount": amount}}})
+
     def special_members(self, name):
         state = self.get_view().state
         for wid in [wid for wid in state.special if wid not in state.windows]:
@@ -465,6 +474,7 @@ class Commands:
                 self.shape_special(w["id"], index, len(tiled), width)
 
         for w in members:
+            self.dim(w["id"])
             if focused and w.get("workspace_id") != focused["id"]:
                 # Moving a hidden window shows it; its size is a share of
                 # the screen it is on, so it is shaped once it is here.
@@ -487,6 +497,7 @@ class Commands:
         state.special_seeding = None
         state.special[window["id"]] = seeding[0]
         self.niri.action("move-window-to-floating", "--id", str(window["id"]))
+        self.dim(window["id"])
         if seeding[0] == "qconsole":
             self.shape_console(window["id"])
 
@@ -502,6 +513,7 @@ class Commands:
             (view.state.special_floating.add if window.get("is_floating") else view.state.special_floating.discard)(wid)
         if follow:
             self.niri.action("move-window-to-floating", "--id", str(wid))
+            self.dim(wid)
         else:
             self.hide(wid)
         view.state.special[wid] = name
@@ -515,7 +527,8 @@ class Commands:
             return self.move_to_special(words[0].partition(":")[2] or "special", wid, follow)
         view = self.get_view()
         moved = wid if wid is not None else (view.focused_window or {}).get("id")
-        view.state.special.pop(moved, None)  # a window sent to a workspace has left the special one
+        if view.state.special.pop(moved, None):  # a window sent to a workspace has left the special one
+            self.dim(moved, 0)
         target = self.workspace(selector)
         if target[0] == "ref":
             self.niri.request({"Action": {"MoveWindowToWorkspace": {

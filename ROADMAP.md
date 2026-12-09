@@ -7,9 +7,7 @@ its section below.
 
 1. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
    the global shortcuts from real keys. These need a person at the keyboard.
-2. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
-   as Hyprland does.
-3. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+2. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
    ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
    maintainers about the name.
@@ -94,7 +92,7 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [x] `hyprctl binds`, so Omarchy's keybindings menu lists the session's binds.
 - [x] A published build of the patched niri, so installing needs no Rust
       toolchain (`noa-build-niri --download`, `.github/workflows/niri.yml`).
-- [ ] Dimming behind the scratchpad and console.
+- [x] Dimming behind the scratchpad and console (the `dim-behind` patch).
 - [x] A script to rebase the patches onto a new niri release
       (`noa-rebase-niri`); `noa-doctor` warns when niri is newer than them.
 - [ ] Offer the patches to niri.

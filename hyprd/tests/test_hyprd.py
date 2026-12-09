@@ -402,6 +402,22 @@ class Requests(Harness):
         self.assertEqual(self.state.special, {40: "scratchpad"})
         self.assertEqual(self.commands.misses, {})
 
+    def test_special_workspace_dims_what_is_behind_it(self):
+        dim = lambda wid, amount=0.6: ("request", {"Action": {"SetWindowDimBehind": {"id": wid, "amount": amount}}})
+        self.state.features = {"hide-window", "dim-behind"}
+        self.run_dispatch("movetoworkspacesilent special:scratchpad,address:0x1f")
+        self.hide(31)
+        calls = self.run_dispatch("togglespecialworkspace scratchpad")[1]
+        self.assertEqual(calls[0], dim(31), "before it shows")
+        self.hide(31, False)
+        # Out of the scratchpad, it dims nothing.
+        self.assertIn(dim(31, 0), self.run_dispatch("movetoworkspacesilent 2,address:0x1f")[1])
+        # A window that goes there and stays in view dims at once.
+        self.assertIn(dim(40), self.run_dispatch("movetoworkspace special:scratchpad,address:0x28")[1])
+        # niri without the patch is asked for nothing it doesn't know.
+        self.state.features = {"hide-window"}
+        self.assertNotIn("SetWindowDimBehind", str(self.run_dispatch("togglespecialworkspace scratchpad")[1]))
+
     def test_quake_console_is_seeded_and_shaped(self):
         self.assertEqual(self.run_dispatch("togglespecialworkspace qconsole")[1],
                          [("action", "spawn-sh", "--", "omarchy-agent --pick")])

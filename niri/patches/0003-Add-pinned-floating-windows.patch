@@ -1,7 +1,7 @@
 From 698717d07f95f9ae9466e3c8b556f57f7dd2ae59 Mon Sep 17 00:00:00 2001
 From: bstar <92905+bstar@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:17:40 -0500
-Subject: [PATCH 3/7] Add pinned floating windows
+Subject: [PATCH 3/8] Add pinned floating windows
 
 A pinned window floats and follows its monitor's active workspace, so it
 is there on every workspace: pin-window, unpin-window and

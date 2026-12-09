@@ -1,7 +1,7 @@
 From a6aee31e527dd17a5110ce3edf14a74aac652898 Mon Sep 17 00:00:00 2001
 From: bstar <92905+bstar@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:17:40 -0500
-Subject: [PATCH 2/7] Add release binds
+Subject: [PATCH 2/8] Add release binds
 
 A keyboard bind with release=true runs when the key is released. A key
 can have one bind for its press and one for its release. The release

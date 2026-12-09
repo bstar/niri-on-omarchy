@@ -1,7 +1,7 @@
 From 0eaf089875f615c172c1720072cd2f9a159b446e Mon Sep 17 00:00:00 2001
 From: bstar <92905+bstar@users.noreply.github.com>
 Date: Tue, 8 Dec 2026 19:17:40 -0500
-Subject: [PATCH 1/7] Add hide-window and show-window actions
+Subject: [PATCH 1/8] Add hide-window and show-window actions
 
 A hidden window stays open on its workspace as a floating window, but is
 not drawn, not hit by the pointer and never active. Focusing it by id or
