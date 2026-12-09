@@ -5,6 +5,10 @@
 // session's WAYLAND_DISPLAY into the running Hyprland session.
 
 spawn-sh-at-startup "dbus-update-activation-environment --systemd --all"
+// Hyprland's IPC, answered from niri, for Omarchy's commands and shell. It
+// also writes the file included below: Omarchy's Hyprland binds and window
+// rules as niri config, and the signature that lets commands find the daemon.
+spawn-sh-at-startup "[ \"$NOA_SESSION\" = nirix ] && exec systemd-cat -t noa-hyprd \"$HOME/.local/share/niri-on-omarchy/bin/noa-hyprd\" --session"
 spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-launch-shell\""
 spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-unmaximize-browsers\""
 spawn-at-startup "omarchy-powerprofiles-init"
@@ -12,3 +16,7 @@ spawn-sh-at-startup "uwsm-app -- udiskie --automount --no-notify --no-tray"
 spawn-sh-at-startup "sleep 2 && omarchy-hook post-boot"
 // Catch theme changes made while this session wasn't running.
 spawn-sh-at-startup "\"$HOME/.local/share/niri-on-omarchy/bin/noa-theme-sync\""
+
+// From noa-hyprd, see above. Your own config comes after this file, so your
+// binds and rules win; share/niri/omarchy.kdl's niri actions keep their keys.
+include optional=true "~/.local/state/niri-on-omarchy/hyprland.kdl"

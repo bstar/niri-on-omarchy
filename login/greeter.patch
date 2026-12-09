@@ -1,21 +1,22 @@
 --- a/greeter.qml
 +++ b/greeter.qml
-@@ -13,7 +13,18 @@
+@@ -13,7 +13,19 @@
  
    readonly property string user: Quickshell.env("OMARCHY_GREETER_USER") ?? ""
    // default/splash/login-session, which autologin starts too.
 -  readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]
-+  // niri-on-omarchy: a choice of Hyprland or niri, started through
++  // niri-on-omarchy: a choice of Hyprland, niri or NiriX, started through
 +  // noa-login-session in NOA_LOGIN_DIR, which remembers it for next time.
 +  readonly property string noaLoginDir: Quickshell.env("NOA_LOGIN_DIR") ?? ""
-+  readonly property var sessionNames: noaLoginDir ? ["Hyprland", "niri"] : []
-+  property int sessionIndex: (Quickshell.env("NOA_LAST_SESSION") ?? "") === "niri" ? 1 : 0
++  readonly property var sessionKeys: ["hyprland", "niri", "nirix"]
++  readonly property var sessionNames: noaLoginDir ? ["Hyprland", "niri", "NiriX"] : []
++  property int sessionIndex: Math.max(0, sessionKeys.indexOf(Quickshell.env("NOA_LAST_SESSION") ?? ""))
 +  readonly property string sessionName: sessionNames.length ? sessionNames[sessionIndex] : ""
 +  function nextSession() {
 +    if (sessionNames.length > 1) sessionIndex = (sessionIndex + 1) % sessionNames.length
 +  }
 +  readonly property var session: noaLoginDir
-+    ? [noaLoginDir + "/noa-login-session", sessionIndex === 1 ? "niri" : "hyprland"]
++    ? [noaLoginDir + "/noa-login-session", sessionKeys[sessionIndex]]
 +    : ["/usr/share/omarchy/default/splash/login-session"]
  
    // password: the field. progress: while greetd checks it and starts the

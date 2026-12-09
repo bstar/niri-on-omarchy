@@ -4,7 +4,9 @@
 #
 #   noa-login-session hyprland   Omarchy's own session (default/splash/login-session)
 #   noa-login-session niri       niri, as the niri.desktop session runs it
-#   noa-login-session last       whichever of the two this user started last
+#   noa-login-session nirix      NiriX: the patched niri with Omarchy's Hyprland
+#                                config carried over (bin/noa-niri, noa-hyprd)
+#   noa-login-session last       whichever of these this user started last
 #
 # It records the choice in /var/lib/niri-on-omarchy/last-session/<user>, which
 # the login screen preselects and autologin starts.
@@ -18,16 +20,19 @@ if [[ $choice == last ]]; then
   choice=$(head -c 32 "$state" 2>/dev/null)
 fi
 case $choice in
-  niri) command -v niri-session >/dev/null || choice=hyprland ;;
+  niri|nirix) command -v niri-session >/dev/null || choice=hyprland ;;
   *) choice=hyprland ;;
 esac
 
 [[ -w $state ]] && printf '%s\n' "$choice" > "$state"
 
-if [[ $choice == niri ]]; then
+if [[ $choice == niri || $choice == nirix ]]; then
   # Omarchy's PAM stack names every greetd session Hyprland
   # (login-session.env); this one is niri.
   export XDG_SESSION_DESKTOP=niri XDG_CURRENT_DESKTOP=niri
+  # Which of the two niri sessions; niri-session hands the environment to
+  # systemd, where bin/noa-niri and everything niri starts read it.
+  export NOA_SESSION=$choice
   exec systemd-cat --identifier=niri-session niri-session
 fi
 exec "$stock"

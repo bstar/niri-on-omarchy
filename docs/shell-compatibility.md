@@ -157,11 +157,32 @@ load from `/usr/share/omarchy/shell/plugins`; only shared files such as
 
 Each patch is written to go upstream as is; drop it once it lands.
 
-## hyprctl stand-in
+## Hyprland calls
 
-Many Omarchy scripts and shell plugins ask `hyprctl` about monitors, windows
-and keyboards. `shims/hyprctl` answers those from `niri msg --json`, so they
-work under niri unchanged:
+There are two niri sessions at the login screen. In **niri**, the shell runs
+on the niri backends and patches above, and `shims/hyprctl` answers the
+calls listed below. In **NiriX**:
+
+The shell runs with the `HYPRLAND_INSTANCE_SIGNATURE` of `noa-hyprd`
+([Hyprland emulation](hyprland-emulation.md)), so `hyprctl`, Quickshell's
+Hyprland module and Omarchy's scripts get answers from niri. `noa-launch-shell`
+sets it for the shell and everything it starts, and niri's `environment {}`
+block in the generated config sets it for commands run from binds. With it
+set, `Compositor.hyprland` is true and the shell takes its Hyprland code
+paths; `NOA_FOCUS_GRAB` tells it whether niri has the focus-grab protocol.
+
+If the daemon doesn't start, the shell runs without the signature, on the
+niri backends and patches above, and `hyprctl` fails as it does with no
+Hyprland running.
+
+`shims/omarchy-system` and `shims/omarchy-restart-shell` stay: they replace
+commands that go through `uwsm` or relaunch the shell from `$OMARCHY_PATH`,
+which no Hyprland emulation fixes.
+
+## hyprctl stand-in (niri session)
+
+`shims/hyprctl` answers a fixed list of calls from `niri msg --json`. With
+`HYPRLAND_INSTANCE_SIGNATURE` set, as in NiriX, it runs the real `hyprctl`.
 
 | Call | Answered from | Used by |
 | --- | --- | --- |
@@ -173,16 +194,9 @@ work under niri unchanged:
 | `keyword monitor <name>,disable` / `<name>,...` | `niri msg output <name> off\|on` | monitor panel |
 | `dispatch focuswindow address:0x<id>` | `niri msg action focus-window --id` | scripts |
 
-Everything else exits 1, as it did with no Hyprland running. Only the niri
-session sees the stand-in: `noa-launch-shell` puts `shims/` first on the
-shell's PATH (the bar, menus and everything they start), and niri keybinds
-that run such scripts go through `bin/noa-run`. If `HYPRLAND_INSTANCE_SIGNATURE`
-is set it runs the real `hyprctl`.
-
-Not covered: monitor scaling (`omarchy-hyprland-monitor-scaling` uses
-`hyprctl eval`), night light (hyprsunset), idle (Hyprland events), and the
-shell's rounding and gap sync (`getoption`; the shell's defaults of 0 and 5
-suit niri).
+Everything else exits 1. Not covered: monitor scaling (`hyprctl eval`), night light (hyprsunset), idle (Hyprland events),
+`hyprctl binds`, and the shell's rounding and gap sync (`getoption`; the
+shell's defaults of 0 and 5 suit niri).
 
 ## omarchy-restart-shell stand-in
 

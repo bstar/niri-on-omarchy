@@ -11,7 +11,7 @@
 
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 
-if [[ ${1:-} != logout || -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${NIRI_SOCKET:-} ]] ||
+if [[ ${1:-} != logout || ${HYPRLAND_INSTANCE_SIGNATURE:-noa-} != noa-* || -z ${NIRI_SOCKET:-} ]] ||
   ! niri msg version >/dev/null 2>&1; then
   IFS=: read -ra dirs <<< "$PATH"
   for d in "${dirs[@]}"; do

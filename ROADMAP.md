@@ -40,6 +40,41 @@
       model for DisplayRole, which SDDM doesn't provide, so it never finds
       the uwsm session and falls back to the last one used).
 
+## 3a. Hyprland emulation (`noa-hyprd`)
+
+See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
+
+- [x] Hyprland's request and event sockets, answered from niri. The real
+      `hyprctl` and Quickshell's Hyprland module work against it.
+- [x] Lua dispatches (`hl.dsp.focus({...})`), as Omarchy's shell sends them.
+- [x] A second session, NiriX, whose shell and commands run against it (the
+      signature is set by `noa-launch-shell`, `noa-run` and the generated
+      config). The niri session stays as it was, on `shims/hyprctl` and the
+      shell patches.
+- [ ] NiriX on the SDDM login screen (greetd only for now).
+- [x] Lua host, static: run Omarchy's `hyprland.lua` against a stand-in `hl`
+      that only records, and report how many binds niri can do
+      (`noa-hyprd binds`).
+- [x] Generate niri binds, window rules, outputs and workspaces from that
+      record (`noa-hyprd binds --kdl`).
+- [x] Integration test against a nested niri (`hyprd/tests/nested.py`).
+- [x] Install the generated config where niri includes it, and regenerate it
+      when Omarchy's config changes (`noa-hyprd --session`).
+- [x] Lua host, live: `hl.on`, timers, binds that call Lua, `hyprctl eval`.
+- [x] Scratchpad and Quake console, on niri's `hide-window` patch (fork at
+      <https://github.com/bstar/niri>, branch `noa`).
+- [x] niri patches for release binds, pinned windows, the `idle-inhibit`
+      window rule and Hyprland's focus grab and global shortcuts protocols.
+- [x] Window groups and Alt+Tab on niri's tabbed columns and window switcher.
+- [x] Build the patched niri (`noa-build-niri`, `niri/patches`), run it with
+      a fallback to the distribution's (`noa-niri`), `noa-doctor` check.
+- [x] First login on the patched niri on real hardware.
+- [ ] Focus grab with the shell's popups and the global shortcuts from real
+      keys, checked in NiriX.
+- [ ] `hyprctl binds`, which the shell asks for at startup.
+- [ ] A binary package of the patched niri, so installing needs no Rust
+      toolchain.
+
 ## 4. Release
 
 - [x] Installer and uninstaller (uninstall leaves Hyprland exactly as before).

@@ -9,8 +9,9 @@
 # Checks of your own go in ~/.config/niri-on-omarchy/doctor.d (see the end of
 # this file). Run it after `omarchy update`. A WARN names something to look at, not
 # necessarily a fault: an upstream command a shim replaces has changed, an
-# Omarchy command now uses hyprctl in a new way, a watched config file was
-# rewritten. Accept once you've looked.
+# Omarchy command now uses hyprctl in a new way, the patched niri is behind
+# the distribution's, a watched config file was rewritten. Accept once you've
+# looked.
 
 set -uo pipefail
 
@@ -58,8 +59,8 @@ snapshot() {
     name=$(basename "$shim")
     [[ -f $omarchy/bin/$name ]] && printf 'shadowed\t%s\t%s\n' "$name" "$(sha256sum < "$omarchy/bin/$name" | cut -c1-16)"
   done
-  # Omarchy commands that talk to Hyprland or uwsm directly; under niri they
-  # go through the hyprctl shim or fail.
+  # Omarchy commands that talk to Hyprland or uwsm directly; under niri
+  # noa-hyprd answers the hyprctl ones, as far as niri can.
   grep -lE '\b(hyprctl|uwsm)\b' "$omarchy"/bin/* 2>/dev/null | while read -r f; do
     printf 'hyprland-cmd\t%s\t%s\n' "$(basename "$f")" "$(sha256sum < "$f" | cut -c1-16)"
   done
@@ -125,9 +126,20 @@ if [[ -n ${NIRI_SOCKET:-} ]]; then
       ok "no QML script errors from the running shell"
     fi
     if tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | grep -q "^PATH=.*$project/shims"; then
-      ok "the shell has the shims (hyprctl, omarchy-system, ...) on PATH"
+      ok "the shell has the shims (omarchy-system, omarchy-restart-shell) on PATH"
     else
-      fail "the shell's PATH lacks $project/shims; menu commands bypass the niri shims"
+      fail "the shell's PATH lacks $project/shims; logout and shell restart use Hyprland's commands"
+    fi
+    shell_sig=$(tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p')
+    if [[ ${NOA_SESSION:-niri} != nirix ]]; then
+      if [[ -z $shell_sig ]]; then ok "the shell runs on its niri backends (niri session, no Hyprland emulation)"
+      else fail "the shell has HYPRLAND_INSTANCE_SIGNATURE ($shell_sig) in a session that isn't NiriX" "restart it: omarchy-restart-shell"; fi
+    elif [[ $shell_sig == "$("$project/bin/noa-hyprd" --signature 2>/dev/null)" ]]; then
+      ok "the shell talks to noa-hyprd ($shell_sig)"
+    elif [[ -z $shell_sig ]]; then
+      warn "the shell runs without Hyprland's IPC (started before noa-hyprd, or the daemon failed)" "restart it: omarchy-restart-shell   (or log in again)"
+    else
+      fail "the shell's HYPRLAND_INSTANCE_SIGNATURE ($shell_sig) is not this session's noa-hyprd"
     fi
   fi
 else
@@ -136,7 +148,31 @@ fi
 
 section "niri"
 if command -v niri >/dev/null; then
-  if out=$(niri validate 2>&1); then ok "niri config is valid"
+  if [[ -n ${NIRI_SOCKET:-} ]]; then
+    if [[ ${NOA_SESSION:-niri} == nirix ]]; then ok "this is the NiriX session (patched niri, Omarchy's Hyprland config through noa-hyprd)"
+    else ok "this is the niri session (the distribution's niri, this project's binds); NiriX is the other choice at login"; fi
+  fi
+  # The niri the session starts: the patched build when there is one.
+  session_niri=$("$project/bin/noa-niri" --which)
+  system_version=$(/usr/bin/niri --version 2>/dev/null | awk '{print $2}')
+  if built=$("$project/bin/noa-build-niri" --check 2>&1); then
+    built_version=$(awk '{print $2}' <<< "$built")
+    if [[ $built_version == "$system_version" ]]; then ok "patched niri is built and current: ${built#niri }"
+    else warn "patched niri is $built_version, the distribution's is $system_version" "the session keeps running the patched $built_version" "move niri/patches to $system_version, set niri/base, then: noa-build-niri"; fi
+  else
+    warn "patched niri: $built; the session runs $session_niri" "binds through global shortcuts, release binds, pinned windows, idle-inhibit rules and the shell's focus grab need it" "build it: noa-build-niri"
+  fi
+  dropin="$HOME/.config/systemd/user/niri.service.d/50-niri-on-omarchy.conf"
+  if grep -q 'niri-on-omarchy/bin/noa-niri' "$dropin" 2>/dev/null; then ok "niri.service starts niri through noa-niri"
+  else warn "niri.service doesn't start niri through noa-niri; the session runs the distribution's niri" "re-run: noa-install"; fi
+  if [[ -n ${NIRI_SOCKET:-} ]]; then
+    running=$(niri msg --json version 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["compositor"])' 2>/dev/null)
+    wanted=$("$session_niri" --version 2>/dev/null)
+    if [[ -n $running && "niri $running" != "$wanted" ]]; then
+      warn "this session runs niri $running; the next login runs ${wanted#niri }" "log out and in to switch"
+    fi
+  fi
+  if out=$("$session_niri" validate 2>&1); then ok "niri config is valid"
   else fail "niri validate reports a problem" "$(tail -3 <<< "$out")"; fi
   for f in "$HOME/.config/niri/config.kdl"; do
     grep -q 'niri-on-omarchy' "$f" 2>/dev/null && ok "config.kdl includes niri-on-omarchy" ||
@@ -145,9 +181,38 @@ if command -v niri >/dev/null; then
 else
   fail "niri is not installed"
 fi
-# The hyprctl shim logs every command it can't translate. Count only those
-# since the shims last changed: older ones may already be handled.
-shims_changed=$(find "$project/shims" -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+
+section "Hyprland emulation (noa-hyprd)"
+generated="$HOME/.local/state/niri-on-omarchy/hyprland.kdl"
+if [[ -n ${NIRI_SOCKET:-} && ${NOA_SESSION:-niri} != nirix ]]; then
+  if grep -q "^binds {" "$generated" 2>/dev/null; then
+    fail "the niri session has NiriX's generated config loaded ($generated)" "log out and in; noa-niri empties it at login"
+  else
+    printf '  %s(only the NiriX session uses it; skipped)%s\n' "$D" "$N"
+  fi
+elif [[ -n ${NIRI_SOCKET:-} ]]; then
+  sig=$("$project/bin/noa-hyprd" --signature 2>/dev/null)
+  if [[ -n $sig ]] && HYPRLAND_INSTANCE_SIGNATURE=$sig timeout 5 hyprctl -j monitors >/dev/null 2>&1; then
+    ok "noa-hyprd answers hyprctl for this session ($sig)"
+    if grep -q "HYPRLAND_INSTANCE_SIGNATURE \"$sig\"" "$generated" 2>/dev/null; then
+      ok "the generated niri config is this session's ($(grep -c '^    [A-Z].* { ' "$generated") binds from Omarchy's Hyprland config)"
+      grep -q '^binds {' "$generated" ||
+        fail "niri refused the binds and rules generated from the Hyprland config; only the signature was written" "see: journalctl --user -t noa-hyprd -b | grep refuses"
+    else
+      fail "the generated niri config ($generated) is not this session's" "commands niri starts can't find the daemon; see: journalctl --user -t noa-hyprd -b"
+    fi
+    if "$project/bin/noa-niri" msg --json version >/dev/null 2>&1 && ! grep -rqs 'niri-on-omarchy/hyprland.kdl' "$HOME/.config/niri" "$project/share/niri"; then
+      fail "no niri config includes $generated"
+    fi
+  else
+    fail "noa-hyprd is not answering; Omarchy's hyprctl calls and the shell's Hyprland module have nothing to talk to" "see: journalctl --user -t noa-hyprd -b" "start it: noa-hyprd --session   (the session's autostart does, at login)"
+  fi
+else
+  printf '  %s(not in a niri session; skipped)%s\n' "$D" "$N"
+fi
+# noa-hyprd logs every command it can't translate. Count only those since it
+# last changed: older ones may already be handled.
+shims_changed=$(find "$project/shims" "$project/hyprd" -type f -not -path '*/__pycache__/*'  -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
 misses=$(journalctl --user -b --since "@$shims_changed" --no-pager -o json --output-fields=SYSLOG_IDENTIFIER,MESSAGE 2>/dev/null | python3 -c '
 import json, sys, collections
 seen = collections.Counter()
@@ -162,9 +227,9 @@ for (who, what), n in seen.most_common(8):
 ')
 if [[ -n $misses ]]; then
   mapfile -t lines <<< "$misses"
-  warn "Omarchy commands hit Hyprland calls with no niri equivalent (since the shims last changed)" "${lines[@]}" "each is a feature that silently does nothing under niri; add it to shims/hyprctl or a shim"
+  warn "Omarchy commands hit Hyprland calls with no niri equivalent (since noa-hyprd last changed)" "${lines[@]}" "each is a feature that silently does nothing under niri; see docs/hyprland-emulation.md"
 else
-  ok "no untranslatable hyprctl calls logged since the shims last changed"
+  ok "no untranslatable hyprctl calls logged since noa-hyprd last changed"
 fi
 
 section "Login screen (greetd)"

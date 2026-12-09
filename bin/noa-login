@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Install or remove the session choice on Omarchy's login screen (greetd,
-# Omarchy 4.6.0 and later): Hyprland or niri, under the password field, where
+# Omarchy 4.6.0 and later): Hyprland, niri or NiriX, under the password field, where
 # a click or F2 switches it. Autologin starts whichever you used last.
 #
 #   sudo noa-login install

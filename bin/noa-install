@@ -4,6 +4,8 @@
 # sudo; it asks for sudo itself only for the optional login screen choice.
 #
 #   noa-install              set up (safe to re-run)
+#   noa-install --niri       also build niri with this project's patches
+#                            (noa-build-niri; a few minutes)
 #   noa-install --login      also add a Hyprland/niri choice to the login
 #                            screen (greetd: noa-login; older SDDM Omarchy:
 #                            noa-sddm-theme). --sddm is the old name.
@@ -18,6 +20,8 @@
 #      and a post-update hook that runs noa-doctor after `omarchy update`
 #   5. writes ~/.config/xdg-desktop-portal/niri-portals.conf, only if there is
 #      none (only the niri session reads it)
+#   6. points the user's niri.service at bin/noa-niri, which runs the patched
+#      niri when it is built and the distribution's otherwise
 #
 # Hyprland's config, Omarchy's files and the Omarchy shell are not touched.
 # noa-uninstall removes exactly these.
@@ -30,11 +34,14 @@ niri_dir="$HOME/.config/niri"
 hook="$HOME/.config/omarchy/hooks/theme-set.d/50-niri-on-omarchy"
 update_hook="$HOME/.config/omarchy/hooks/post-update.d/90-noa-doctor"
 sddm=false
+build_niri=false
+dropin="$HOME/.config/systemd/user/niri.service.d/50-niri-on-omarchy.conf"
 
 for arg in "$@"; do
   case $arg in
     --login|--sddm) sddm=true ;;
-    -h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --niri) build_niri=true ;;
+    -h|--help) sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "noa-install: unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -110,11 +117,33 @@ if [[ ! -e $portals ]]; then
   install -Dm644 "$project/share/xdg-desktop-portal/niri-portals.conf" "$portals"
 fi
 
-if niri validate -c "$niri_dir/config.kdl" >/dev/null 2>&1; then
+# 6. The niri the session runs. A running session keeps the niri it has.
+step "Pointing niri.service at noa-niri"
+mkdir -p "$(dirname "$dropin")"
+cat > "$dropin" <<'UNIT'
+# Added by niri-on-omarchy (noa-uninstall removes it): run niri through
+# noa-niri, which picks the build with this project's patches when there is
+# one and /usr/bin/niri otherwise.
+[Service]
+ExecStart=
+ExecStart=%h/.local/share/niri-on-omarchy/bin/noa-niri --session
+UNIT
+systemctl --user daemon-reload 2>/dev/null || true
+
+if $build_niri; then
+  "$project/bin/noa-build-niri"
+elif ! "$project/bin/noa-build-niri" --check >/dev/null 2>&1; then
+  echo "  The patched niri is $("$project/bin/noa-build-niri" --check 2>&1 | head -1); the session runs $("$project/bin/noa-niri" --which)."
+  echo "  Without it, Omarchy's menus open through a command instead of a global"
+  echo "  shortcut and some binds and window rules are left out. To build it:"
+  echo "    noa-build-niri"
+fi
+
+if "$project/bin/noa-niri" validate -c "$niri_dir/config.kdl" >/dev/null 2>&1; then
   step "niri config is valid"
 else
   echo "noa-install: niri validate reports a problem in $niri_dir/config.kdl:" >&2
-  niri validate -c "$niri_dir/config.kdl" >&2 || true
+  "$project/bin/noa-niri" validate -c "$niri_dir/config.kdl" >&2 || true
 fi
 
 if $sddm; then

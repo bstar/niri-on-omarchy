@@ -1,15 +1,17 @@
 #!/bin/bash
 
 # Start the Omarchy shell under niri, the way omarchy-launch-shell does under
-# Hyprland, with two differences:
+# Hyprland, with these differences:
 #
 # - It sets OMARCHY_SESSION_ID. The shell's login cover only lifts once a login
 #   has been recorded, and it records one by OMARCHY_SESSION_ID, falling back
 #   to HYPRLAND_INSTANCE_SIGNATURE. Under niri neither is set, so without this
 #   the desktop stays black behind the cover.
 # - It checks that the compositor is alive with `niri msg`, not hyprctl.
-# - It runs the patched copy of the shell from noa-build-shell, which fixes
-#   what doesn't work outside Hyprland (overlays such as the menus).
+# - It runs the patched copy of the shell from noa-build-shell.
+# - In the NiriX session (NOA_SESSION=nirix) it points the shell at
+#   noa-hyprd, which is Hyprland as far as the shell can tell. In the niri
+#   session the shell uses its niri backends and shims/hyprctl.
 
 set -u
 
@@ -25,17 +27,45 @@ export OMARCHY_SESSION_ID="niri-${socket_name#niri.}"
 export OMARCHY_SESSION_ID="${OMARCHY_SESSION_ID%.sock}"
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 
-# A Hyprland signature leaking in from elsewhere would point the shell at a
-# compositor that isn't running.
-unset HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD
+# Omarchy's scripts and the shell's plugins talk to Hyprland: hyprctl, and
+# Quickshell's Hyprland module. noa-hyprd answers them from niri, as the
+# instance named after this niri's socket. The daemon is started with the
+# session (share/niri/autostart.kdl); start it here too in case it is gone,
+# and wait for it, since the shell connects once, when it starts.
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+unset HYPRLAND_CMD
+export HYPRLAND_INSTANCE_SIGNATURE="noa-${OMARCHY_SESSION_ID#niri-}"
+hypr_socket="${XDG_RUNTIME_DIR:-/run/user/$UID}/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 
-# Omarchy's scripts and the shell's plugins ask hyprctl about monitors,
-# windows and keyboards; the stand-in answers them from niri.
-export PATH="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/shims:$PATH"
+hypr_signature=$HYPRLAND_INSTANCE_SIGNATURE
+wait_for_daemon() {
+  local tries
+  [[ ${NOA_SESSION:-niri} == nirix ]] || return 1
+  # Exits at once if a daemon already serves this niri.
+  setsid -f systemd-cat -t noa-hyprd "$here/noa-hyprd" --session
+  for ((tries = 0; tries < 50; tries++)); do
+    [[ -S $hypr_socket ]] && return 0
+    sleep 0.1
+  done
+  logger -t niri-on-omarchy "noa-launch-shell: noa-hyprd didn't start; the shell runs without Hyprland's IPC."
+  return 1
+}
+
+# What niri can do tells the shell which of its Hyprland ways work here.
+case "${NOA_SESSION:-niri} $(niri msg --json version 2>/dev/null)" in
+  nirix\ *+noa\(*focus-grab*\)*) export NOA_FOCUS_GRAB=1 ;;
+  *) export NOA_FOCUS_GRAB=0 ;;
+esac
+
+# omarchy-system (logout), omarchy-restart-shell and, without the daemon,
+# hyprctl have niri versions.
+export PATH="$here/../shims:$PATH"
 
 run_shell() {
   local startup_background shell_dir
-  shell_dir=$("$(dirname "$(readlink -f "$0")")/noa-build-shell") || shell_dir="$OMARCHY_PATH/shell"
+  if wait_for_daemon; then export HYPRLAND_INSTANCE_SIGNATURE=$hypr_signature
+  else unset HYPRLAND_INSTANCE_SIGNATURE; fi
+  shell_dir=$("$here/noa-build-shell") || shell_dir="$OMARCHY_PATH/shell"
   startup_background=$(readlink -f "$HOME/.local/state/omarchy/current/background" 2>/dev/null)
   OMARCHY_STARTUP_BACKGROUND="$startup_background" QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 \
     systemd-cat -t omarchy-shell -- quickshell -n -p "$shell_dir" &

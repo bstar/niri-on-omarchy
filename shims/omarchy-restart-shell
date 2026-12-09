@@ -13,7 +13,7 @@
 
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 
-if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} || -z ${NIRI_SOCKET:-} ]] || ! niri msg version >/dev/null 2>&1; then
+if [[ ${HYPRLAND_INSTANCE_SIGNATURE:-noa-} != noa-* || -z ${NIRI_SOCKET:-} ]] || ! niri msg version >/dev/null 2>&1; then
   IFS=: read -ra dirs <<< "$PATH"
   for d in "${dirs[@]}"; do
     [[ $(readlink -f "$d") == "$here" ]] && continue

@@ -1,10 +1,18 @@
 #!/bin/bash
 
-# Run a command with this project's hyprctl stand-in on PATH, for niri
-# keybinds that call Omarchy scripts which ask hyprctl about monitors,
-# windows or keyboards. The bar and menus get the same PATH from
-# noa-launch-shell.
+# Run a command as the niri session's shell runs its own: with this project's
+# stand-ins (shims/) on PATH and, in the NiriX session, pointed at noa-hyprd
+# (Hyprland's IPC, answered from niri). NiriX's generated binds get the
+# signature from niri's config (see hyprd/noa_hyprd/niriconfig.py); this is
+# for everything else.
 
+if [[ ${NOA_SESSION:-niri} != nirix ]]; then
+  [[ ${HYPRLAND_INSTANCE_SIGNATURE:-} == noa-* ]] && unset HYPRLAND_INSTANCE_SIGNATURE
+elif [[ -n ${NIRI_SOCKET:-} && ${HYPRLAND_INSTANCE_SIGNATURE:-} != noa-* ]]; then
+  name=${NIRI_SOCKET##*/}
+  name=${name#niri.}
+  export HYPRLAND_INSTANCE_SIGNATURE="noa-${name%.sock}"
+fi
 shims="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/shims"
 export PATH="$shims:$PATH"
 exec "$@"

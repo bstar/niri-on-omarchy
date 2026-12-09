@@ -2,7 +2,7 @@
 
 # Undo noa-install for the current user.
 #
-#   noa-uninstall            remove the hooks, link and caches
+#   noa-uninstall            remove the hooks, link, caches and patched niri
 #   noa-uninstall --config   also remove ~/.config/niri (asks first)
 #   noa-uninstall --login    also remove the login screen session choice
 #                            (system-wide, with sudo; --sddm is the old name)
@@ -61,8 +61,18 @@ rm -f "$hook"
 step "Removing the post-update hook"
 rm -f "$update_hook"
 
-step "Removing the shell cache"
+step "Removing the shell and niri build caches"
 rm -rf "$cache"
+
+dropin="$HOME/.config/systemd/user/niri.service.d/50-niri-on-omarchy.conf"
+if [[ -e $dropin ]]; then
+  step "Pointing niri.service back at the distribution's niri"
+  rm -f "$dropin"
+  rmdir --ignore-fail-on-non-empty "${dropin%/*}"
+  systemctl --user daemon-reload 2>/dev/null || true
+fi
+step "Removing the patched niri and the config generated for it"
+rm -rf "$HOME/.local/lib/niri-on-omarchy" "$HOME/.local/state/niri-on-omarchy/hyprland.kdl"
 
 portals="$HOME/.config/xdg-desktop-portal/niri-portals.conf"
 if [[ -f $portals ]] && cmp -s "$portals" "$(readlink -f "$0" | xargs dirname)/../share/xdg-desktop-portal/niri-portals.conf"; then

@@ -8,14 +8,23 @@ import Quickshell.Io
 // Which compositor the shell runs under, and the focused output's name, for
 // code that would otherwise ask Quickshell.Hyprland directly.
 //
-// Added by niri-on-omarchy. Under Hyprland it reads Quickshell.Hyprland as
-// before; under niri it follows `niri msg --json event-stream`, which
-// also keeps niri's window list for notification click-to-focus.
+// Added by niri-on-omarchy. Under Hyprland, and under niri with noa-hyprd, it
+// reads Quickshell.Hyprland as before; under niri without the daemon it
+// follows `niri msg --json event-stream`, which also keeps niri's window
+// list for notification click-to-focus.
 Singleton {
   id: root
 
+  // In the niri session HYPRLAND_INSTANCE_SIGNATURE names noa-hyprd, which
+  // answers Hyprland's IPC from niri, so `hyprland` is true there as well and
+  // the shell runs as it does under Hyprland. `niri` is the fallback for a
+  // niri session whose daemon didn't start (noa-launch-shell unsets the
+  // signature then).
   readonly property bool hyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
   readonly property bool niri: !hyprland && !!Quickshell.env("NIRI_SOCKET")
+  // Hyprland's focus grab protocol: Hyprland has it, and niri does with this
+  // project's patch (noa-launch-shell sets NOA_FOCUS_GRAB from niri's version).
+  readonly property bool focusGrab: hyprland && String(Quickshell.env("NOA_FOCUS_GRAB") || "") !== "0"
 
   readonly property string focusedOutput: hyprland
     ? (Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name || "") : "")
