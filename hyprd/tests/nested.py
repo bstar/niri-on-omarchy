@@ -9,6 +9,7 @@ niri that runs as a window inside your session, never to the session itself.
     hyprd/tests/nested.py <its socket>
 
 The socket is the newest $XDG_RUNTIME_DIR/niri.*.sock; niri also logs it.
+With no screen (CI, a container), hyprd/tests/headless.sh does all three.
 """
 
 import json

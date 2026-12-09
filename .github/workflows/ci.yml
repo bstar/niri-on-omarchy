@@ -34,6 +34,27 @@ jobs:
           printf 'include "%s/share/niri/omarchy.kdl"\n' "$PWD" > /tmp/config.kdl
           niri validate -c /tmp/config.kdl
 
+  integration:
+    name: Daemon against a running niri
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install niri, a headless compositor to hold it, and the real hyprctl
+        run: pacman -Syu --noconfirm --needed git python lua niri sway foot hyprland mesa curl
+      - uses: actions/checkout@v4
+      - name: Fetch the patched niri
+        # The session runs the patched niri, so test that one. Its build is
+        # published a few minutes after the patches change; until then, and
+        # on a fork with no builds, the distribution's niri stands in.
+        run: |
+          if NOA_NIRI=/tmp/noa/niri bin/noa-build-niri --download; then
+            echo "NIRI=/tmp/noa/niri" >> "$GITHUB_ENV"
+          else
+            echo "::notice::no published build for this patch set; testing the distribution's niri"
+          fi
+      - name: Real hyprctl, the daemon and a nested niri
+        run: hyprd/tests/headless.sh
+
   patches:
     name: niri patches apply
     runs-on: ubuntu-latest

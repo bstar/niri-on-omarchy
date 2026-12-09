@@ -1,0 +1,43 @@
+name: Omarchy
+
+# The project against the latest Omarchy packages: an Omarchy update that
+# breaks the generated niri config or a shell patch shows here first, not at
+# somebody's login.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    name: Latest Omarchy
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install what the check uses
+        run: pacman -Syu --noconfirm --needed git python lua niri patch
+      - name: Fetch Omarchy's packages
+        # The keyring comes from Omarchy's own repository, so that one
+        # package is taken on trust; the rest are checked against it. Only
+        # the files are unpacked: installing Omarchy would pull in a desktop.
+        run: |
+          pacman-key --init
+          printf '[omarchy]\nSigLevel = Optional TrustAll\nServer = https://pkgs.omarchy.org/stable/$arch\n' >> /etc/pacman.conf
+          pacman -Sy --noconfirm omarchy-keyring
+          sed -i '/^SigLevel = Optional TrustAll$/d' /etc/pacman.conf
+          pacman -Sddw --noconfirm omarchy omarchy-settings
+          for name in omarchy omarchy-settings; do
+            for package in /var/cache/pacman/pkg/"$name"-[0-9]*.pkg.tar.zst; do
+              echo "${package##*/}"
+              bsdtar -xf "$package" -C / usr/share/omarchy
+            done
+          done
+      - uses: actions/checkout@v4
+      - name: Generated config and shell patches
+        run: hyprd/tests/omarchy.sh --stock

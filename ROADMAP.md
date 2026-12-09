@@ -5,15 +5,11 @@
 The open work, in the order it is planned. Each item is also a checkbox in
 its section below.
 
-1. **CI against Omarchy.** A scheduled job against the latest Omarchy
-   package, so an Omarchy update that breaks the generated config or the
-   shell patches is noticed before a login does. The nested-niri integration
-   test, where a runner can show a window.
-2. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
+1. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
    the global shortcuts from real keys. These need a person at the keyboard.
-3. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
+2. **Scratchpad dimming.** Dim what is behind the scratchpad and the console,
    as Hyprland does.
-4. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+3. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
    ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
    maintainers about the name.
@@ -109,5 +105,8 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [x] PKGBUILD.
 - [x] CI on every push: unit tests, script syntax, the shared niri config,
       and the niri patches against their base release.
-- [ ] CI against the latest Omarchy.
+- [x] The integration test in CI, on a headless compositor
+      (`hyprd/tests/headless.sh`).
+- [x] CI against the latest Omarchy, daily: the generated config and the
+      shell patches (`hyprd/tests/omarchy.sh`, `.github/workflows/omarchy.yml`).
 - [ ] Ask the maintainers about the name (the repository is already public).

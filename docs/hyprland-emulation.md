@@ -371,6 +371,13 @@ niri running as a window inside your session (`niri -c hyprd/tests/nested.kdl`);
 see the top of the file. It refuses the socket of a login session.
 Programs that look for Hyprland instances on their own will find the test
 instance while it runs: Omarchy's wallpaper engine (`owed`) polls it.
+`hyprd/tests/headless.sh` runs the same test with no screen, on a headless
+sway in a runtime directory of its own; CI runs that one, on the patched niri.
+
+`hyprd/tests/omarchy.sh` checks the project against the installed Omarchy:
+that niri accepts the config generated from Omarchy's, and that each shell
+patch applies. With `--stock` it uses Omarchy's own config, as a new install
+has it. CI runs it daily against the latest Omarchy packages.
 
 ```sh
 PYTHONPATH=hyprd python3 -m unittest discover -s hyprd/tests

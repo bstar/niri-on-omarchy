@@ -270,7 +270,9 @@ PYTHONPATH=hyprd python3 -m unittest discover -s hyprd/tests
 
 `hyprd/tests/nested.py` runs the daemon against a niri nested in a window;
 see the top of the file. Never test compositor actions against the niri you
-are logged into.
+are logged into. `hyprd/tests/omarchy.sh` checks the generated config and the
+shell patches against the Omarchy you have installed. CI runs all three, the
+last one daily against the latest Omarchy.
 
 Changes to niri itself go to the [fork](https://github.com/bstar/niri), one
 branch per patch, and are exported to `niri/patches` with `git format-patch`.
