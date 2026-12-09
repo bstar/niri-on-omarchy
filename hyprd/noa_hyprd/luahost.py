@@ -13,6 +13,7 @@ Hyprland autostart a second time.
 
 import json
 import os
+import re
 import subprocess
 import threading
 
@@ -98,7 +99,7 @@ class Queries:
         if what == "active_window":
             return self.window(self.active)
         if what == "windows":
-            return [self.window(c) for c in self.clients]
+            return [self.window(c) for c in self.clients if matches(c, arg)]
         if what == "window":
             addr = str(arg or "").removeprefix("address:")
             return self.window(next((c for c in self.clients if c["address"] == addr), None))
@@ -126,8 +127,39 @@ class Queries:
             return workspace_object(found, self.monitors) if found else None
         if what == "workspace_windows":
             wanted = arg.get("id") if isinstance(arg, dict) else arg
-            return [self.window(c) for c in self.clients if c["workspace"]["id"] == wanted]
+            return [self.window(c) for c in self.clients if on_workspace(c, wanted)]
         return None
+
+
+def on_workspace(client, wanted):
+    """Whether a client is on the workspace a config names by id, by number
+    as text, or by name."""
+    ws = client["workspace"]
+    return wanted == ws["id"] or str(wanted) in (str(ws["id"]), ws["name"], f'name:{ws["name"]}')
+
+
+def matches(client, wanted):
+    """hl.get_windows takes a table that narrows the list. A filter that is
+    not understood matches nothing: a config that asks for the windows with a
+    tag acts on each one it is handed."""
+    if not isinstance(wanted, dict):
+        return True
+    for key, value in wanted.items():
+        if key == "tag":
+            if value not in (client.get("tags") or []):
+                return False
+        elif key == "workspace":
+            if not on_workspace(client, value.get("id") if isinstance(value, dict) else value):
+                return False
+        elif key == "floating":
+            if bool(client.get("floating")) != bool(value):
+                return False
+        elif key in ("class", "title"):
+            if not re.fullmatch(str(value), str(client.get(key) or "")):
+                return False
+        else:
+            return False
+    return True
 
 
 # Hyprland's socket events that have an hl.on name here, and how many of the

@@ -140,3 +140,19 @@ class Live(Harness):
         self.assertIsNone(neighbour(monitors, "l"))
         self.assertIsNone(neighbour(monitors, "u"))
         self.assertEqual(Queries(self.view()).answer("monitor", ["HDMI-1"])["name"], "HDMI-1")
+
+    def test_window_queries_are_narrowed_by_what_they_ask_for(self):
+        self.state.tags[31] = {"mine"}
+        queries = Queries(self.view())
+        everything = queries.answer("windows", [])
+        self.assertEqual(len(everything), 3)
+        tagged = queries.answer("windows", [{"tag": "mine"}])
+        self.assertEqual([w["address"] for w in tagged], [w["address"] for w in everything if "mine" in w["tags"]])
+        self.assertEqual(len(tagged), 1)
+        self.assertEqual(queries.answer("windows", [{"tag": "nobody"}]), [])
+        self.assertEqual(queries.answer("windows", [{"something_new": 1}]), [])
+        first = everything[0]["workspace"]["id"]
+        by_id = queries.answer("workspace_windows", [first])
+        self.assertTrue(by_id)
+        self.assertEqual(queries.answer("workspace_windows", [str(first)]), by_id)
+
