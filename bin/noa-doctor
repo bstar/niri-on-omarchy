@@ -160,7 +160,7 @@ if command -v niri >/dev/null; then
     if [[ $built_version == "$system_version" ]]; then ok "patched niri is built and current: ${built#niri }"
     else warn "patched niri is $built_version, the distribution's is $system_version" "the session keeps running the patched $built_version" "move niri/patches to $system_version, set niri/base, then: noa-build-niri"; fi
   else
-    warn "patched niri: $built; the session runs $session_niri" "binds through global shortcuts, release binds, pinned windows, idle-inhibit rules and the shell's focus grab need it" "build it: noa-build-niri"
+    warn "patched niri: $built; the session runs $session_niri" "binds through global shortcuts, release binds, pinned windows, idle-inhibit rules and the shell's focus grab need it" "get it: noa-build-niri --download   (or build it: noa-build-niri)"
   fi
   dropin="$HOME/.config/systemd/user/niri.service.d/50-niri-on-omarchy.conf"
   if grep -q 'niri-on-omarchy/bin/noa-niri' "$dropin" 2>/dev/null; then ok "niri.service starts niri through noa-niri"

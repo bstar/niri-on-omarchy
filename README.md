@@ -72,8 +72,8 @@ scratchpad, and shell plugins written against Hyprland all work unchanged.
   three sessions are offered, but NiriX there is untested.
 - niri 26.04 or later, from the Arch repositories.
 - Optional: `gammastep`, for Omarchy's night light.
-- For NiriX's patched niri only: `git`, and a Rust toolchain from
-  [Nix](https://nixos.org) or the `rust` package.
+- To build NiriX's patched niri yourself, rather than download it: `git`,
+  and a Rust toolchain from [Nix](https://nixos.org) or the `rust` package.
 
 ## Install
 
@@ -94,10 +94,13 @@ cd ~/projects/niri-on-omarchy/packaging/arch && makepkg -si
 noa-install --login
 ```
 
-To build the patched niri that NiriX uses (optional, some minutes):
+NiriX uses a patched niri (optional). Fetch the build this project's CI
+publishes, or build it yourself, which takes some minutes and a Rust
+toolchain:
 
 ```sh
-noa-install --niri
+noa-build-niri --download    # prebuilt, x86_64
+noa-install --niri           # or build from source
 ```
 
 Then log out and choose a session.
@@ -147,8 +150,8 @@ changed, and watched config files that something rewrote. `noa-doctor
 --accept` records the current state as the new baseline. To watch more
 files, list them in `~/.local/state/niri-on-omarchy/doctor/watch`.
 
-Run `noa-build-niri` again when an update to this project changes the niri
-patches; `noa-doctor` tells you when the build is out of date.
+Run `noa-build-niri` (or `noa-build-niri --download`) again when an update
+to this project changes the niri patches; `noa-doctor` tells you when the build is out of date.
 
 ## Uninstall
 
@@ -217,7 +220,7 @@ The fork is optional and safe to try:
 | `noa-uninstall` | Remove what `noa-install` wrote. |
 | `noa-doctor` | Read-only health check. `--accept` records a new baseline. |
 | `noa-login` | Install or remove the session choice on the greetd login screen (run with sudo). |
-| `noa-build-niri` | Build niri with the project's patches. `--check` reports whether the build is current. |
+| `noa-build-niri` | Build niri with the project's patches. `--download` fetches the published build instead; `--check` reports whether the installed one is current. |
 | `noa-rebase-niri <tag>` | Move the niri patches to a new niri release, from a checkout of the fork. |
 | `noa-niri` | The niri the session runs: patched in NiriX, the distribution's otherwise. Takes any niri subcommand. |
 | `noa-hyprd` | The Hyprland emulation daemon. `noa-hyprd binds` reports how Omarchy's binds translate. |

@@ -9,6 +9,13 @@ They are developed in a fork of niri, <https://github.com/bstar/niri>: one
 branch per patch (`noa-hide-window`, `noa-release-binds`, ...), stacked, with
 `noa` on top.
 
+## Published builds
+
+`.github/workflows/niri.yml` builds niri with these patches on Arch whenever
+they change and publishes the binary as a GitHub release named after the
+patch set. `noa-build-niri --download` installs it after checking its
+checksum and that it runs.
+
 ## Moving to a new niri release
 
 `noa-doctor` warns when the distribution's niri is newer than the release in

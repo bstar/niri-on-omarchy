@@ -5,7 +5,11 @@
 #
 #   noa-build-niri            fetch niri's source at the version the patches
 #                             are for, patch, build and install
+#   noa-build-niri --download fetch the build this project's CI made of the
+#                             same patches, instead of building; needs no
+#                             Rust toolchain
 #   noa-build-niri --check    say whether the installed build is current
+#   noa-build-niri --key      print what names this patch set's build
 #
 # The result is ~/.local/lib/niri-on-omarchy/niri; bin/noa-niri runs it, and
 # the niri session uses it from the next login. Building takes a few minutes
@@ -14,6 +18,12 @@
 # Rust comes from Nix when nix is installed (nix shell nixpkgs#cargo
 # nixpkgs#rustc), otherwise from the cargo on PATH. The libraries are the
 # system's, the ones the niri package was built against, plus clang.
+#
+# --download takes the file from this project's GitHub releases
+# (.github/workflows/niri.yml builds it on Arch from niri/patches), checks it
+# against the checksum published with it and that it runs here, and installs
+# nothing otherwise. Being built against Arch's libraries of that day, it can
+# stop loading after a library update; building here always works.
 #
 # Environment:
 #   NOA_NIRI_SOURCE   use this checkout, as it is, instead of fetching and
@@ -37,8 +47,38 @@ if [[ ${1:-} == --check ]]; then
   if [[ $(cat "$dest.patches" 2>/dev/null) != "$wanted" ]]; then echo "out of date: the patches changed since it was built"; exit 1; fi
   "$dest" --version
   exit 0
+elif [[ ${1:-} == --key ]]; then
+  echo "$wanted"
+  exit 0
+elif [[ ${1:-} == --download ]]; then
+  release="${NOA_NIRI_RELEASES:-https://github.com/bstar/niri-on-omarchy/releases/download}/niri-$wanted"
+  [[ $(uname -m) == x86_64 ]] || { echo "noa-build-niri: builds are published for x86_64 only; build it: noa-build-niri" >&2; exit 1; }
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  echo "Fetching the niri build for this patch set ($wanted)"
+  if ! curl --fail --silent --show-error --location --output "$tmp/niri" "$release/niri-x86_64" ||
+     ! curl --fail --silent --show-error --location --output "$tmp/sum" "$release/niri-x86_64.sha256"; then
+    echo "noa-build-niri: no published build for these patches yet; build it: noa-build-niri" >&2
+    exit 1
+  fi
+  [[ $(sha256sum < "$tmp/niri" | cut -d' ' -f1) == "$(cut -d' ' -f1 "$tmp/sum")" ]] ||
+    { echo "noa-build-niri: the download doesn't match its checksum; nothing installed." >&2; exit 1; }
+  chmod 755 "$tmp/niri"
+  if ! version=$(env -u LD_LIBRARY_PATH "$tmp/niri" --version 2>&1) || [[ $version != *"+noa("* ]]; then
+    echo "noa-build-niri: the published build doesn't run on this system (a library it was built against has moved on):" >&2
+    echo "  ${version##*$'\n'}" >&2
+    echo "  build it here instead: noa-build-niri" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$dest")"
+  install -m755 "$tmp/niri" "$dest.new"
+  mv -f "$dest.new" "$dest"
+  echo "$wanted" > "$dest.patches"
+  echo "$version"
+  [[ -n ${NIRI_SOCKET:-} ]] && echo "The running session keeps its niri; the new one starts at the next login."
+  exit 0
 elif [[ -n ${1:-} ]]; then
-  sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,32p' "$0" | sed 's/^# \{0,1\}//'
   [[ $1 == -h || $1 == --help ]] && exit 0 || exit 2
 fi
 

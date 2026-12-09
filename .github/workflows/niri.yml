@@ -1,0 +1,73 @@
+name: Patched niri
+
+# Builds niri with niri/patches on Arch and publishes it as a release named
+# after the patch set (`noa-build-niri --key`), which is where
+# `noa-build-niri --download` looks.
+
+on:
+  push:
+    branches: [main]
+    paths: ['niri/**', 'bin/noa-build-niri', '.github/workflows/niri.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: niri-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install niri's libraries and a Rust toolchain
+        # The niri package brings the libraries it links; Arch ships their
+        # headers with them.
+        run: pacman -Syu --noconfirm --needed base-devel git rust clang niri pipewire github-cli
+      - uses: actions/checkout@v4
+      - name: Is this patch set built already?
+        id: key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          key=$(bin/noa-build-niri --key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if gh release view "niri-$key" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        if: steps.key.outputs.built == 'false'
+        env:
+          NOA_NIRI: ${{ github.workspace }}/dist/niri
+        run: |
+          bin/noa-build-niri
+          cd dist
+          mv niri niri-x86_64
+          sha256sum niri-x86_64 > niri-x86_64.sha256
+          ./niri-x86_64 --version | tee version.txt
+      - name: Publish
+        if: steps.key.outputs.built == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          base=$(cat niri/base)
+          {
+            echo "niri $base with the patches in \`niri/patches\` at $GITHUB_SHA, built on Arch Linux for x86_64."
+            echo
+            echo '```'
+            cat dist/version.txt
+            echo '```'
+            echo
+            echo "Install it with \`noa-build-niri --download\`. It is licensed like niri, GPL-3.0-or-later;"
+            echo "the source is https://github.com/niri-wm/niri at $base plus the patches in this repository,"
+            echo "also kept as branches of https://github.com/bstar/niri."
+          } > notes.md
+          gh release create "niri-$KEY" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Patched niri $base ($KEY)" --notes-file notes.md --latest=false \
+            dist/niri-x86_64 dist/niri-x86_64.sha256
