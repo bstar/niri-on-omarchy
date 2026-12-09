@@ -5,7 +5,7 @@
 The open work, in the order it is planned. Each item is also a checkbox in
 its section below.
 
-1. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
+1. **Real-hardware checks in Niri on Omarchy.** Focus grab on the shell's popups and
    the global shortcuts from real keys. These need a person at the keyboard.
 2. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
    dismissal, the SDDM session switcher) and the patches to niri, the small
@@ -64,11 +64,11 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [x] Hyprland's request and event sockets, answered from niri. The real
       `hyprctl` and Quickshell's Hyprland module work against it.
 - [x] Lua dispatches (`hl.dsp.focus({...})`), as Omarchy's shell sends them.
-- [x] A second session, NiriX, whose shell and commands run against it (the
+- [x] A second session, Niri on Omarchy, whose shell and commands run against it (the
       signature is set by `noa-launch-shell`, `noa-run` and the generated
       config). The niri session stays as it was, on `shims/hyprctl` and the
       shell patches.
-- [x] NiriX on the SDDM login screen: `noa-sddm-theme install` adds a
+- [x] Niri on Omarchy on the SDDM login screen: `noa-sddm-theme install` adds a
       `nirix.desktop` session. Not yet tried on a machine that boots SDDM.
 - [x] Lua host, static: run Omarchy's `hyprland.lua` against a stand-in `hl`
       that only records, and report how many binds niri can do
@@ -88,7 +88,7 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
       a fallback to the distribution's (`noa-niri`), `noa-doctor` check.
 - [x] First login on the patched niri on real hardware.
 - [ ] Focus grab with the shell's popups and the global shortcuts from real
-      keys, checked in NiriX.
+      keys, checked in Niri on Omarchy.
 - [x] `hyprctl binds`, so Omarchy's keybindings menu lists the session's binds.
 - [x] A published build of the patched niri, so installing needs no Rust
       toolchain (`noa-build-niri --download`, `.github/workflows/niri.yml`).

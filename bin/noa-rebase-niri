@@ -66,5 +66,5 @@ cp "$out"/*.patch "$project/niri/patches/"
 printf '%s\n' "$tag" > "$project/niri/base"
 
 echo "Wrote $count patches on $tag to niri/patches."
-echo "Next: noa-build-niri, log into NiriX, then commit niri/ and push the fork:"
+echo "Next: noa-build-niri, log into Niri on Omarchy, then commit niri/ and push the fork:"
 echo "  git -C $fork push --force-with-lease fork $(git -C "$fork" branch --list 'noa*' --format='%(refname:short)' | tr '\n' ' ')"

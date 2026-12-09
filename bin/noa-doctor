@@ -133,7 +133,7 @@ if [[ -n ${NIRI_SOCKET:-} ]]; then
     shell_sig=$(tr '\0' '\n' < "/proc/$shell_pid/environ" 2>/dev/null | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p')
     if [[ ${NOA_SESSION:-niri} != nirix ]]; then
       if [[ -z $shell_sig ]]; then ok "the shell runs on its niri backends (niri session, no Hyprland emulation)"
-      else fail "the shell has HYPRLAND_INSTANCE_SIGNATURE ($shell_sig) in a session that isn't NiriX" "restart it: omarchy-restart-shell"; fi
+      else fail "the shell has HYPRLAND_INSTANCE_SIGNATURE ($shell_sig) in a session that isn't Niri on Omarchy" "restart it: omarchy-restart-shell"; fi
     elif [[ $shell_sig == "$("$project/bin/noa-hyprd" --signature 2>/dev/null)" ]]; then
       ok "the shell talks to noa-hyprd ($shell_sig)"
     elif [[ -z $shell_sig ]]; then
@@ -149,8 +149,8 @@ fi
 section "niri"
 if command -v niri >/dev/null; then
   if [[ -n ${NIRI_SOCKET:-} ]]; then
-    if [[ ${NOA_SESSION:-niri} == nirix ]]; then ok "this is the NiriX session (patched niri, Omarchy's Hyprland config through noa-hyprd)"
-    else ok "this is the niri session (the distribution's niri, this project's binds); NiriX is the other choice at login"; fi
+    if [[ ${NOA_SESSION:-niri} == nirix ]]; then ok "this is the Niri on Omarchy session (patched niri, Omarchy's Hyprland config through noa-hyprd)"
+    else ok "this is the niri session (the distribution's niri, this project's binds); Niri on Omarchy is the other choice at login"; fi
   fi
   # The niri the session starts: the patched build when there is one.
   session_niri=$("$project/bin/noa-niri" --which)
@@ -186,9 +186,9 @@ section "Hyprland emulation (noa-hyprd)"
 generated="$HOME/.local/state/niri-on-omarchy/hyprland.kdl"
 if [[ -n ${NIRI_SOCKET:-} && ${NOA_SESSION:-niri} != nirix ]]; then
   if grep -q "^binds {" "$generated" 2>/dev/null; then
-    fail "the niri session has NiriX's generated config loaded ($generated)" "log out and in; noa-niri empties it at login"
+    fail "the niri session has Niri on Omarchy's generated config loaded ($generated)" "log out and in; noa-niri empties it at login"
   else
-    printf '  %s(only the NiriX session uses it; skipped)%s\n' "$D" "$N"
+    printf '  %s(only the Niri on Omarchy session uses it; skipped)%s\n' "$D" "$N"
   fi
 elif [[ -n ${NIRI_SOCKET:-} ]]; then
   sig=$("$project/bin/noa-hyprd" --signature 2>/dev/null)

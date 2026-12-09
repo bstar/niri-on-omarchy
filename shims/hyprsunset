@@ -29,7 +29,7 @@ def real():
 
 
 def socket_path(env=os.environ):
-    """Where hyprctl looks in NiriX; a place of our own in the niri session,
+    """Where hyprctl looks in Niri on Omarchy; a place of our own in the niri session,
     which has no Hyprland instance (shims/hyprctl looks there too)."""
     runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     signature = env.get("HYPRLAND_INSTANCE_SIGNATURE")

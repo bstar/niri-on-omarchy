@@ -4,7 +4,7 @@
 #
 #   noa-login-session hyprland   Omarchy's own session (default/splash/login-session)
 #   noa-login-session niri       niri, as the niri.desktop session runs it
-#   noa-login-session nirix      NiriX: the patched niri with Omarchy's Hyprland
+#   noa-login-session nirix      Niri on Omarchy: the patched niri with Omarchy's Hyprland
 #                                config carried over (bin/noa-niri, noa-hyprd)
 #   noa-login-session last       whichever of these this user started last
 #

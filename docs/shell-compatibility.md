@@ -174,7 +174,7 @@ Each patch is written to go upstream as is; drop it once it lands.
 
 There are two niri sessions at the login screen. In **niri**, the shell runs
 on the niri backends and patches above, and `shims/hyprctl` answers the
-calls listed below. In **NiriX**:
+calls listed below. In **Niri on Omarchy**:
 
 The shell runs with the `HYPRLAND_INSTANCE_SIGNATURE` of `noa-hyprd`
 ([Hyprland emulation](hyprland-emulation.md)), so `hyprctl`, Quickshell's
@@ -195,7 +195,7 @@ which no Hyprland emulation fixes.
 ## hyprctl stand-in (niri session)
 
 `shims/hyprctl` answers a fixed list of calls from `niri msg --json`. With
-`HYPRLAND_INSTANCE_SIGNATURE` set, as in NiriX, it runs the real `hyprctl`.
+`HYPRLAND_INSTANCE_SIGNATURE` set, as in Niri on Omarchy, it runs the real `hyprctl`.
 
 | Call | Answered from | Used by |
 | --- | --- | --- |

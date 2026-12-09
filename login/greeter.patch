@@ -5,11 +5,11 @@
    readonly property string user: Quickshell.env("OMARCHY_GREETER_USER") ?? ""
    // default/splash/login-session, which autologin starts too.
 -  readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]
-+  // niri-on-omarchy: a choice of Hyprland, niri or NiriX, started through
++  // niri-on-omarchy: a choice of Hyprland, niri or Niri on Omarchy, started through
 +  // noa-login-session in NOA_LOGIN_DIR, which remembers it for next time.
 +  readonly property string noaLoginDir: Quickshell.env("NOA_LOGIN_DIR") ?? ""
 +  readonly property var sessionKeys: ["hyprland", "niri", "nirix"]
-+  readonly property var sessionNames: noaLoginDir ? ["Hyprland", "niri", "NiriX"] : []
++  readonly property var sessionNames: noaLoginDir ? ["Hyprland", "niri", "Niri on Omarchy"] : []
 +  property int sessionIndex: Math.max(0, sessionKeys.indexOf(Quickshell.env("NOA_LAST_SESSION") ?? ""))
 +  readonly property string sessionName: sessionNames.length ? sessionNames[sessionIndex] : ""
 +  function nextSession() {

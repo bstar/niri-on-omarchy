@@ -57,7 +57,7 @@ Super+Shift+H/J/K/L, Super+R, Super+[ and ], and the Ctrl+Alt+arrow MPD keys.
 matching action:
 
 - Mod+K opens niri's hotkey overlay, the closest thing to Omarchy's
-  keybindings menu (which reads `hyprctl binds`). In NiriX that menu works
+  keybindings menu (which reads `hyprctl binds`). In Niri on Omarchy that menu works
   too, from the Omarchy menu or `omarchy-menu-keybindings`.
 - Mod+O toggles niri's overview. In Omarchy it pops a window out, which has
   no niri equivalent.

@@ -59,9 +59,9 @@ click on the session name or F2 switches between them.
 |---|---|---|---|
 | **Hyprland** | Hyprland | Omarchy's | Hyprland |
 | **niri** | the distribution's niri | this project's niri binds, plus your own | a small `hyprctl` stand-in and niri backends in the shell |
-| **NiriX** | niri with this project's patches | the same, plus Omarchy's Hyprland config translated to niri | `noa-hyprd`, which answers Hyprland's IPC from niri |
+| **Niri on Omarchy** | niri with this project's patches | the same, plus Omarchy's Hyprland config translated to niri | `noa-hyprd`, which answers Hyprland's IPC from niri |
 
-Pick **niri** for niri as it is, with Omarchy's look. Pick **NiriX** for the
+Pick **niri** for niri as it is, with Omarchy's look. Pick **Niri on Omarchy** for the
 closest match to the Hyprland session: Omarchy's binds, window rules,
 scratchpad, and shell plugins written against Hyprland all work unchanged.
 
@@ -69,10 +69,10 @@ scratchpad, and shell plugins written against Hyprland all work unchanged.
 
 - Omarchy, with its Hyprland session working. Omarchy 4.6.0 or later (greetd
   login screen) is what this is used on. On older Omarchy (SDDM) the same
-  three sessions are offered, but NiriX there is untested.
+  three sessions are offered, but Niri on Omarchy there is untested.
 - niri 26.04 or later, from the Arch repositories.
 - Optional: `gammastep`, for Omarchy's night light.
-- To build NiriX's patched niri yourself, rather than download it: `git`,
+- To build Niri on Omarchy's patched niri yourself, rather than download it: `git`,
   and a Rust toolchain from [Nix](https://nixos.org) or the `rust` package.
 
 ## Install
@@ -94,7 +94,7 @@ cd ~/projects/niri-on-omarchy/packaging/arch && makepkg -si
 noa-install --login
 ```
 
-NiriX uses a patched niri (optional). Fetch the build this project's CI
+Niri on Omarchy uses a patched niri (optional). Fetch the build this project's CI
 publishes, or build it yourself, which takes some minutes and a Rust
 toolchain:
 
@@ -141,7 +141,7 @@ Run `noa-doctor`. It changes nothing and checks that:
 - greetd still starts this project's login screen and session;
 - the niri config validates;
 - the patched niri is built from the current patches and is the one running;
-- `noa-hyprd` answers and niri has loaded the config it generates (NiriX);
+- `noa-hyprd` answers and niri has loaded the config it generates (Niri on Omarchy);
 - no Omarchy command has hit a Hyprland call that can't be translated.
 
 Against a recorded baseline it also reports Omarchy commands that newly use
@@ -171,14 +171,14 @@ noa-uninstall --config   # also delete ~/.config/niri
 | Shell | A patched copy of the installed Omarchy shell, rebuilt when Omarchy updates, with niri backends for workspaces, windows, monitors and keyboard layout. If a patch stops applying, the stock shell runs instead. See [Shell compatibility](docs/shell-compatibility.md). |
 | Keybindings | A niri bind set that mirrors Omarchy's, with a reviewed collision map. See [Keybindings](docs/keybindings.md). |
 | Theme | A `theme-set` hook regenerates niri's colors on every `omarchy theme set`, and at niri login. |
-| Hyprland emulation (NiriX) | `noa-hyprd` serves Hyprland's request and event sockets from niri's state, so the real `hyprctl`, Omarchy's scripts and Quickshell's Hyprland module work. It also runs Omarchy's `hyprland.lua` against a stand-in and writes the binds and window rules it finds as niri config, again whenever that config changes. See [Hyprland emulation](docs/hyprland-emulation.md). |
+| Hyprland emulation (Niri on Omarchy) | `noa-hyprd` serves Hyprland's request and event sockets from niri's state, so the real `hyprctl`, Omarchy's scripts and Quickshell's Hyprland module work. It also runs Omarchy's `hyprland.lua` against a stand-in and writes the binds and window rules it finds as niri config, again whenever that config changes. See [Hyprland emulation](docs/hyprland-emulation.md). |
 | Idle and night light | Omarchy's idle service works as it is; its screen-off request is turned into niri's. Night light runs through a `hyprsunset` stand-in that tints with `gammastep` (optional package). |
 | X11 apps | `xwayland-satellite`, which niri starts automatically. |
 | Portals | `xdg-desktop-portal-gnome`, configured for the niri sessions only. |
 
 ## The niri fork
 
-The NiriX session runs a fork of niri, <https://github.com/bstar/niri>:
+The Niri on Omarchy session runs a fork of niri, <https://github.com/bstar/niri>:
 niri's release plus eight patches, kept in this repository under
 `niri/patches` and built from source by `noa-build-niri`. The plain niri
 session runs the distribution's niri and never uses the fork.
@@ -206,7 +206,7 @@ The fork is optional and safe to try:
 
 - It installs to `~/.local/lib/niri-on-omarchy`, next to the distribution's
   niri package, not over it.
-- If it is missing or fails to start, NiriX runs the distribution's niri with
+- If it is missing or fails to start, Niri on Omarchy runs the distribution's niri with
   the features above left out.
 - `noa-doctor` says which niri is running and whether the build matches the
   patches.
@@ -223,7 +223,7 @@ The fork is optional and safe to try:
 | `noa-login` | Install or remove the session choice on the greetd login screen (run with sudo). |
 | `noa-build-niri` | Build niri with the project's patches. `--download` fetches the published build instead; `--check` reports whether the installed one is current. |
 | `noa-rebase-niri <tag>` | Move the niri patches to a new niri release, from a checkout of the fork. |
-| `noa-niri` | The niri the session runs: patched in NiriX, the distribution's otherwise. Takes any niri subcommand. |
+| `noa-niri` | The niri the session runs: patched in Niri on Omarchy, the distribution's otherwise. Takes any niri subcommand. |
 | `noa-hyprd` | The Hyprland emulation daemon. `noa-hyprd binds` reports how Omarchy's binds translate. |
 | `noa-theme-sync` | Regenerate `~/.config/niri/theme.kdl` from the current Omarchy theme. |
 
@@ -242,7 +242,7 @@ The fork is optional and safe to try:
    kept small and written to be offered upstream. Everything specific to this
    project stays in this project.
 5. **Official packages only.** Dependencies come from the Arch repositories.
-   The one exception is optional: NiriX's patched niri, built from source.
+   The one exception is optional: Niri on Omarchy's patched niri, built from source.
 6. **Fail back, not over.** When a patch stops applying or a component fails
    to start, the session falls back to the stock piece and says why in the
    journal.

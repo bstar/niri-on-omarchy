@@ -1,6 +1,6 @@
 # niri patches
 
-The patches niri-on-omarchy's NiriX session uses, as `git format-patch`
+The patches the Niri on Omarchy session uses, as `git format-patch`
 output against the niri release named in `base`. `bin/noa-build-niri`
 applies and builds them; see
 [docs/hyprland-emulation.md](../docs/hyprland-emulation.md#the-patched-niri).
@@ -23,7 +23,7 @@ checksum and that it runs.
 
 ```sh
 noa-rebase-niri v26.10      # rebase every branch, rewrite patches/ and base
-noa-build-niri              # build it; then log into NiriX and try it
+noa-build-niri              # build it; then log into Niri on Omarchy and try it
 ```
 
 If a patch no longer applies, the rebase stops in the fork. Fix it there,

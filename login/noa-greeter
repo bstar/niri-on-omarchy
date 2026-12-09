@@ -1,5 +1,5 @@
 #!/bin/bash
-# The login screen with a choice of Hyprland, niri or NiriX. greetd runs it as the
+# The login screen with a choice of Hyprland, niri or Niri on Omarchy. greetd runs it as the
 # greeter user in place of Omarchy's default/splash/greeter (greetd-config
 # points it here), with the same argument: the user to sign in.
 #

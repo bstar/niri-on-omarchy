@@ -9,7 +9,7 @@
 #   the desktop stays black behind the cover.
 # - It checks that the compositor is alive with `niri msg`, not hyprctl.
 # - It runs the patched copy of the shell from noa-build-shell.
-# - In the NiriX session (NOA_SESSION=nirix) it points the shell at
+# - In the Niri on Omarchy session (NOA_SESSION=nirix) it points the shell at
 #   noa-hyprd, which is Hyprland as far as the shell can tell. In the niri
 #   session the shell uses its niri backends and shims/hyprctl.
 

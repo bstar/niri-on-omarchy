@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Run a command as the niri session's shell runs its own: with this project's
-# stand-ins (shims/) on PATH and, in the NiriX session, pointed at noa-hyprd
-# (Hyprland's IPC, answered from niri). NiriX's generated binds get the
+# stand-ins (shims/) on PATH and, in the Niri on Omarchy session, pointed at noa-hyprd
+# (Hyprland's IPC, answered from niri). Niri on Omarchy's generated binds get the
 # signature from niri's config (see hyprd/noa_hyprd/niriconfig.py); this is
 # for everything else.
 

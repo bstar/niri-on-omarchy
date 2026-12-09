@@ -4,7 +4,7 @@
 # screen and named by NOA_SESSION (login/noa-login-session):
 #
 #   niri    the distribution's niri with this project's own binds (default)
-#   nirix   "NiriX": the build with this project's patches (noa-build-niri
+#   nirix   "Niri on Omarchy": the build with this project's patches (noa-build-niri
 #           puts it in ~/.local/lib/niri-on-omarchy) when there is one that
 #           runs, with Omarchy's Hyprland config carried over by noa-hyprd
 #
@@ -45,8 +45,8 @@ fi
 if [[ " $* " == *" --session "* ]]; then
   generated="${NOA_HYPRD_KDL:-$HOME/.local/state/niri-on-omarchy/hyprland.kdl}"
   if [[ ${NOA_SESSION:-niri} != nirix ]]; then
-    # Not NiriX: no daemon, and none of the config it generates.
-    [[ -e $generated ]] && echo "// Emptied by noa-niri: this is not a NiriX session." > "$generated"
+    # Not Niri on Omarchy: no daemon, and none of the config it generates.
+    [[ -e $generated ]] && echo "// Emptied by noa-niri: this is not a Niri on Omarchy session." > "$generated"
   elif [[ -s $generated ]]; then
     features() { grep -o '+noa([^)]*)' <<< "$1" | head -1; }
     if [[ $(features "$(head -1 "$generated")") != "$(features "$("$niri" --version)")" ]]; then

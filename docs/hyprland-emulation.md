@@ -5,7 +5,7 @@ Hyprland runs unchanged: the real `hyprctl`, Omarchy's scripts, and
 Quickshell's Hyprland module (`Hyprland.workspaces`, `focusedMonitor`,
 `toplevels`, `dispatch`).
 
-The **NiriX** session runs on it: the shell and everything it starts have
+The **Niri on Omarchy** session runs on it: the shell and everything it starts have
 the daemon's `HYPRLAND_INSTANCE_SIGNATURE`, and niri loads the binds and
 window rules the daemon generates from Omarchy's Hyprland config. The plain
 **niri** session doesn't use it. See "In the session" below.
@@ -41,9 +41,9 @@ is running:
 | Session | `NOA_SESSION` | niri | Binds and rules | Hyprland calls |
 |---|---|---|---|---|
 | niri | `niri` or unset | the distribution's | this project's (`share/niri/omarchy.kdl`) and yours | `shims/hyprctl`, the shell's niri backends |
-| NiriX | `nirix` | patched, if built | the same, plus everything generated from Omarchy's Hyprland config | `noa-hyprd` |
+| Niri on Omarchy | `nirix` | patched, if built | the same, plus everything generated from Omarchy's Hyprland config | `noa-hyprd` |
 
-The rest of this section is NiriX. In the niri session the daemon isn't
+The rest of this section is Niri on Omarchy. In the niri session the daemon isn't
 started and `noa-niri` empties the generated config before niri reads it.
 
 | Piece | Does |
@@ -76,7 +76,7 @@ A generated bind is left out when `share/niri/omarchy.kdl` binds the same
 key to a niri action (overview, column widths, consume and expel): those
 are the keys that make the session niri.
 
-In NiriX, `noa-niri --session` guards the login: if niri was started less than 20
+In Niri on Omarchy, `noa-niri --session` guards the login: if niri was started less than 20
 seconds ago it runs the distribution's niri, so a patched build that crashes
 at startup costs one failed start; and if the generated file was made for a
 niri with other patches it is emptied before niri reads it.
