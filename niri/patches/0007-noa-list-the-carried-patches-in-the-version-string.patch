@@ -1,0 +1,45 @@
+From 4899a21697fed9bb2f8bf553c60248116f855c8d Mon Sep 17 00:00:00 2001
+From: bstar <92905+bstar@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:17:41 -0500
+Subject: [PATCH 7/7] noa: list the carried patches in the version string
+
+Clients ask for the version over IPC and read the features after +noa.
+This commit stays on the integration branch; the feature branches are
+what would go upstream.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ src/utils/mod.rs | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/src/utils/mod.rs b/src/utils/mod.rs
+index bbeac5bc..adacc68c 100644
+--- a/src/utils/mod.rs
++++ b/src/utils/mod.rs
+@@ -140,7 +140,23 @@ impl ResizeEdge {
+     }
+ }
+ 
++/// Patches this build carries on top of upstream niri, for clients that depend on them.
++///
++/// Reported at the end of the version string, as `+noa(a,b)`.
++pub const NOA_FEATURES: &[&str] = &[
++    "hide-window",
++    "release-binds",
++    "pin-window",
++    "idle-inhibit",
++    "focus-grab",
++    "global-shortcuts",
++];
++
+ pub fn version() -> String {
++    format!("{} +noa({})", upstream_version(), NOA_FEATURES.join(","))
++}
++
++fn upstream_version() -> String {
+     if let Some(v) = option_env!("NIRI_BUILD_VERSION_STRING") {
+         return String::from(v);
+     }
+-- 
+2.56.1
+

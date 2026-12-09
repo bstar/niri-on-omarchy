@@ -1,0 +1,693 @@
+From 0eaf089875f615c172c1720072cd2f9a159b446e Mon Sep 17 00:00:00 2001
+From: bstar <92905+bstar@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:17:40 -0500
+Subject: [PATCH 1/7] Add hide-window and show-window actions
+
+A hidden window stays open on its workspace as a floating window, but is
+not drawn, not hit by the pointer and never active. Focusing it by id or
+moving it shows it again. Windows report is_hidden over IPC.
+
+This is the primitive a scratchpad or a drop-down terminal needs: hide a
+window without closing it or giving it a workspace of its own.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ niri-config/src/binds.rs              |   8 ++
+ niri-ipc/src/lib.rs                   |  18 ++++
+ proptest-regressions/layout/tests.txt |   8 ++
+ src/input/mod.rs                      |  15 +++
+ src/ipc/client.rs                     |   4 +
+ src/ipc/server.rs                     |   2 +
+ src/layout/floating.rs                | 128 ++++++++++++++++++++++----
+ src/layout/mod.rs                     |  31 +++++++
+ src/layout/tests.rs                   |  55 +++++++++++
+ src/layout/workspace.rs               |  37 +++++++-
+ src/window/mapped.rs                  |  12 +++
+ 11 files changed, 295 insertions(+), 23 deletions(-)
+ create mode 100644 proptest-regressions/layout/tests.txt
+
+diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
+index 0be7596f..c189b4a5 100644
+--- a/niri-config/src/binds.rs
++++ b/niri-config/src/binds.rs
+@@ -334,6 +334,11 @@ pub enum Action {
+     ToggleWindowFloating,
+     #[knuffel(skip)]
+     ToggleWindowFloatingById(u64),
++    HideWindow,
++    #[knuffel(skip)]
++    HideWindowById(u64),
++    #[knuffel(skip)]
++    ShowWindowById(u64),
+     MoveWindowToFloating,
+     #[knuffel(skip)]
+     MoveWindowToFloatingById(u64),
+@@ -665,6 +670,9 @@ impl From<niri_ipc::Action> for Action {
+             niri_ipc::Action::ToggleWindowFloating { id: Some(id) } => {
+                 Self::ToggleWindowFloatingById(id)
+             }
++            niri_ipc::Action::HideWindow { id: None } => Self::HideWindow,
++            niri_ipc::Action::HideWindow { id: Some(id) } => Self::HideWindowById(id),
++            niri_ipc::Action::ShowWindow { id } => Self::ShowWindowById(id),
+             niri_ipc::Action::MoveWindowToFloating { id: None } => Self::MoveWindowToFloating,
+             niri_ipc::Action::MoveWindowToFloating { id: Some(id) } => {
+                 Self::MoveWindowToFloatingById(id)
+diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
+index 0aa3cb4f..a5410f87 100644
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -815,6 +815,21 @@ pub enum Action {
+         #[cfg_attr(feature = "clap", arg(long))]
+         id: Option<u64>,
+     },
++    /// Hide a window: it stays open on its workspace, as a floating window, but isn't shown
++    /// and can't be focused until it is shown again. Focusing it by id also shows it.
++    HideWindow {
++        /// Id of the window to hide.
++        ///
++        /// If `None`, uses the focused window.
++        #[cfg_attr(feature = "clap", arg(long))]
++        id: Option<u64>,
++    },
++    /// Show a hidden window, without focusing it.
++    ShowWindow {
++        /// Id of the window to show.
++        #[cfg_attr(feature = "clap", arg(long))]
++        id: u64,
++    },
+     /// Move the focused window to the floating layout.
+     MoveWindowToFloating {
+         /// Id of the window to move.
+@@ -1322,6 +1337,9 @@ pub struct Window {
+     ///
+     /// If the window isn't floating then it is in the tiling layout.
+     pub is_floating: bool,
++    /// Whether this window is hidden with the `hide-window` action.
++    #[serde(default)]
++    pub is_hidden: bool,
+     /// Whether this window requests your attention.
+     pub is_urgent: bool,
+     /// Position- and size-related properties of the window.
+diff --git a/proptest-regressions/layout/tests.txt b/proptest-regressions/layout/tests.txt
+new file mode 100644
+index 00000000..490a3474
+--- /dev/null
++++ b/proptest-regressions/layout/tests.txt
+@@ -0,0 +1,8 @@
++# Seeds for failure cases proptest has generated in the past. It is
++# automatically read and these particular cases re-run before any
++# novel cases are generated.
++#
++# It is recommended to check this file in to source control so that
++# everyone who runs the test benefits from these saved cases.
++cc 4817eb833c3453a45dadbbcbf27bbed5aa6c1e6cd7305235065422d560f932a1 # shrinks to ops = [AddWindow { params: TestWindowParams { id: 5, parent_id: None, is_floating: false, bbox: Rectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1, height: 1 }, min_max_size: (Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }, Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }), rules: None } }, AddOutput(1), SetWindowHidden { id: None, hidden: true }, InteractiveResizeBegin { window: 5, edges: ResizeEdge(RIGHT) }], layout_config = LayoutPart { focus_ring: None, border: None, shadow: None, tab_indicator: None, insert_hint: None, preset_column_widths: None, default_column_width: None, preset_window_heights: None, center_focused_column: None, always_center_single_column: None, empty_workspace_above_first: None, default_column_display: None, gaps: None, struts: None, background_color: None }
++cc 63fcb47b16b8f611a9a5da2b24a69b1803a5a47730d7f05fe889b028b443b0b3 # shrinks to ops = [AddOutput(1), AddWindow { params: TestWindowParams { id: 4, parent_id: None, is_floating: false, bbox: Rectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1, height: 1 }, min_max_size: (Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }, Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }), rules: None } }, SetWindowHidden { id: None, hidden: true }, AddWindowNextTo { params: TestWindowParams { id: 1, parent_id: None, is_floating: false, bbox: Rectangle<smithay::utils::geometry::Logical> { x: 0, y: 0, width: 1, height: 1 }, min_max_size: (Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }, Size<smithay::utils::geometry::Logical> { w: 0, h: 0 }), rules: None }, next_to_id: 4 }], layout_config = LayoutPart { focus_ring: None, border: None, shadow: None, tab_indicator: None, insert_hint: None, preset_column_widths: None, default_column_width: None, preset_window_heights: None, center_focused_column: None, always_center_single_column: None, empty_workspace_above_first: None, default_column_display: None, gaps: None, struts: None, background_color: None }
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index f1ad4932..d90890a0 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -2121,6 +2121,21 @@ impl State {
+                     self.niri.queue_redraw_all();
+                 }
+             }
++            Action::HideWindow => {
++                self.niri.layout.set_window_hidden(None, true);
++                // FIXME: granular
++                self.niri.queue_redraw_all();
++            }
++            Action::HideWindowById(id) | Action::ShowWindowById(id) => {
++                let hidden = matches!(action, Action::HideWindowById(_));
++                let window = self.niri.layout.windows().find(|(_, m)| m.id().get() == id);
++                let window = window.map(|(_, m)| m.window.clone());
++                if let Some(window) = window {
++                    self.niri.layout.set_window_hidden(Some(&window), hidden);
++                    // FIXME: granular
++                    self.niri.queue_redraw_all();
++                }
++            }
+             Action::MoveWindowToFloating => {
+                 self.niri.layout.set_window_floating(None, true);
+                 // FIXME: granular
+diff --git a/src/ipc/client.rs b/src/ipc/client.rs
+index 40a58efa..a42a4091 100644
+--- a/src/ipc/client.rs
++++ b/src/ipc/client.rs
+@@ -690,6 +690,10 @@ fn print_window(window: &Window) {
+         "  Is floating: {}",
+         if window.is_floating { "yes" } else { "no" }
+     );
++    println!(
++        "  Is hidden: {}",
++        if window.is_hidden { "yes" } else { "no" }
++    );
+ 
+     if let Some(pid) = window.pid {
+         println!("  PID: {pid}");
+diff --git a/src/ipc/server.rs b/src/ipc/server.rs
+index db71da6d..21a8f706 100644
+--- a/src/ipc/server.rs
++++ b/src/ipc/server.rs
+@@ -525,6 +525,7 @@ fn make_ipc_window(
+         workspace_id: workspace_id.map(|id| id.get()),
+         is_focused: mapped.is_focused(),
+         is_floating: mapped.is_floating(),
++        is_hidden: mapped.is_hidden(),
+         is_urgent: mapped.is_urgent(),
+         layout,
+         focus_timestamp: mapped.get_focus_timestamp().map(Timestamp::from),
+@@ -720,6 +721,7 @@ impl State {
+             let workspace_id = ws_id.map(|id| id.get());
+             let mut changed =
+                 ipc_win.workspace_id != workspace_id || ipc_win.is_floating != mapped.is_floating();
++            changed |= ipc_win.is_hidden != mapped.is_hidden();
+ 
+             changed |= with_toplevel_role(mapped.toplevel(), |role| {
+                 ipc_win.title != role.title || ipc_win.app_id != role.app_id
+diff --git a/src/layout/floating.rs b/src/layout/floating.rs
+index d102f40d..e262c487 100644
+--- a/src/layout/floating.rs
++++ b/src/layout/floating.rs
+@@ -92,6 +92,10 @@ struct Data {
+ 
+     /// Working area used for conversions.
+     working_area: Rectangle<f64, Logical>,
++
++    /// Whether the tile is hidden: kept in the space, but not drawn, not hit by the pointer and
++    /// never active.
++    hidden: bool,
+ }
+ 
+ impl Data {
+@@ -105,6 +109,7 @@ impl Data {
+             logical_pos: Point::default(),
+             size: Size::default(),
+             working_area,
++            hidden: false,
+         };
+         rv.update(tile);
+         rv.set_logical_pos(logical_pos);
+@@ -309,6 +314,75 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         })
+     }
+ 
++    /// Like `tiles_with_render_positions()`, with whether each tile is hidden.
++    pub fn tiles_with_render_positions_and_hidden(
++        &self,
++    ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>, bool)> {
++        let hidden = self.data.iter().map(|d| d.hidden);
++        zip(self.tiles_with_render_positions(), hidden)
++            .map(|((tile, pos), hidden)| (tile, pos, hidden))
++    }
++
++    /// Tiles that aren't hidden, with their render positions.
++    pub fn visible_tiles_with_render_positions(
++        &self,
++    ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>)> {
++        self.tiles_with_render_positions_and_hidden()
++            .filter(|(_, _, hidden)| !hidden)
++            .map(|(tile, pos, _)| (tile, pos))
++    }
++
++    fn visible_tiles_with_offsets(
++        &self,
++    ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>)> + '_ {
++        zip(&self.tiles, &self.data)
++            .filter(|(_, data)| !data.hidden)
++            .map(|(tile, data)| (tile, data.logical_pos))
++    }
++
++    fn has_visible(&self) -> bool {
++        self.data.iter().any(|data| !data.hidden)
++    }
++
++    fn topmost_visible(&self) -> Option<W::Id> {
++        self.visible_tiles_with_offsets()
++            .next()
++            .map(|(tile, _)| tile.window().id().clone())
++    }
++
++    pub fn is_hidden(&self, id: &W::Id) -> bool {
++        self.idx_of(id).is_some_and(|idx| self.data[idx].hidden)
++    }
++
++    /// Hides or shows a window. Returns whether anything changed.
++    ///
++    /// A hidden window stays in the space, keeping its size and position. Activating it shows it
++    /// again.
++    pub fn set_hidden(&mut self, id: &W::Id, hidden: bool) -> bool {
++        let Some(idx) = self.idx_of(id) else {
++            return false;
++        };
++        if self.data[idx].hidden == hidden {
++            return false;
++        }
++        self.data[idx].hidden = hidden;
++
++        if hidden {
++            if self.active_window_id.as_ref() == Some(id) {
++                self.active_window_id = self.topmost_visible();
++            }
++            if let Some(resize) = &self.interactive_resize {
++                if id == &resize.window {
++                    self.interactive_resize = None;
++                }
++            }
++        } else if self.active_window_id.is_none() {
++            self.active_window_id = Some(id.clone());
++        }
++
++        true
++    }
++
+     pub fn tiles_with_render_positions_mut(
+         &mut self,
+         round: bool,
+@@ -349,7 +423,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+     ///
+     /// During animations, assumes the final tile position.
+     pub fn active_tile_visual_rectangle(&self) -> Option<Rectangle<f64, Logical>> {
+-        let (tile, offset) = self.tiles_with_offsets().next()?;
++        let (tile, offset) = self.visible_tiles_with_offsets().next()?;
+ 
+         let tile_size = tile.tile_size();
+         let tile_rect = Rectangle::new(offset, tile_size);
+@@ -375,6 +449,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         self.tiles.iter().position(|tile| tile.window().id() == id)
+     }
+ 
++    #[cfg(test)]
+     fn contains(&self, id: &W::Id) -> bool {
+         self.idx_of(id).is_some()
+     }
+@@ -399,8 +474,9 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         self.tiles.iter().any(|tile| tile.window().id() == id)
+     }
+ 
++    /// Whether there is nothing to show or focus here. Hidden windows don't count.
+     pub fn is_empty(&self) -> bool {
+-        self.tiles.is_empty()
++        !self.has_visible()
+     }
+ 
+     pub fn add_tile(&mut self, tile: Tile<W>, activate: bool) {
+@@ -433,7 +509,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+         win.request_size_once(size, true);
+ 
+-        if activate || self.tiles.is_empty() {
++        if activate || !self.data.iter().any(|data| !data.hidden) {
+             self.active_window_id = Some(win.id().clone());
+         }
+ 
+@@ -511,12 +587,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         let mut tile = self.tiles.remove(idx);
+         let data = self.data.remove(idx);
+ 
+-        if self.tiles.is_empty() {
+-            self.active_window_id = None;
+-        } else if Some(tile.window().id()) == self.active_window_id.as_ref() {
+-            // The active tile was removed, make the topmost tile active.
+-            self.active_window_id = Some(self.tiles[0].window().id().clone());
++        if Some(tile.window().id()) == self.active_window_id.as_ref() {
++            // The active tile was removed, make the topmost visible tile active.
++            self.active_window_id = self.topmost_visible();
+         }
++        tile.window_mut().set_hidden(false);
+ 
+         // Stop interactive resize.
+         if let Some(resize) = &self.interactive_resize {
+@@ -547,6 +622,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         id: &W::Id,
+         blocker: TransactionBlocker,
+     ) {
++        if self.is_hidden(id) {
++            return;
++        }
++
+         let (tile, tile_pos) = self
+             .tiles_with_render_positions_mut(false)
+             .find(|(tile, _)| tile.window().id() == id)
+@@ -562,10 +641,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
+     }
+ 
+     pub fn activate_window_without_raising(&mut self, id: &W::Id) -> bool {
+-        if !self.contains(id) {
++        let Some(idx) = self.idx_of(id) else {
+             return false;
+-        }
++        };
+ 
++        self.data[idx].hidden = false;
+         self.active_window_id = Some(id.clone());
+         true
+     }
+@@ -575,6 +655,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+             return false;
+         };
+ 
++        self.data[idx].hidden = false;
+         self.raise_window(idx, 0);
+         self.active_window_id = Some(id.clone());
+         self.bring_up_descendants_of(0);
+@@ -846,7 +927,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         let center = self.data[active_idx].center();
+ 
+         let result = zip(&self.tiles, &self.data)
+-            .filter(|(tile, _)| tile.window().id() != active_id)
++            .filter(|(tile, data)| tile.window().id() != active_id && !data.hidden)
+             .map(|(tile, data)| (tile, distance(center, data.center())))
+             .filter(|(_, dist)| *dist > 0.)
+             .min_by(|(_, dist_a), (_, dist_b)| f64::total_cmp(dist_a, dist_b));
+@@ -877,7 +958,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+     pub fn focus_leftmost(&mut self) {
+         let result = self
+-            .tiles_with_offsets()
++            .visible_tiles_with_offsets()
+             .min_by(|(_, pos_a), (_, pos_b)| f64::total_cmp(&pos_a.x, &pos_b.x));
+         if let Some((tile, _)) = result {
+             let id = tile.window().id().clone();
+@@ -887,7 +968,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+     pub fn focus_rightmost(&mut self) {
+         let result = self
+-            .tiles_with_offsets()
++            .visible_tiles_with_offsets()
+             .max_by(|(_, pos_a), (_, pos_b)| f64::total_cmp(&pos_a.x, &pos_b.x));
+         if let Some((tile, _)) = result {
+             let id = tile.window().id().clone();
+@@ -897,7 +978,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+     pub fn focus_topmost(&mut self) {
+         let result = self
+-            .tiles_with_offsets()
++            .visible_tiles_with_offsets()
+             .min_by(|(_, pos_a), (_, pos_b)| f64::total_cmp(&pos_a.y, &pos_b.y));
+         if let Some((tile, _)) = result {
+             let id = tile.window().id().clone();
+@@ -907,7 +988,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+     pub fn focus_bottommost(&mut self) {
+         let result = self
+-            .tiles_with_offsets()
++            .visible_tiles_with_offsets()
+             .max_by(|(_, pos_a), (_, pos_b)| f64::total_cmp(&pos_a.y, &pos_b.y));
+         if let Some((tile, _)) = result {
+             let id = tile.window().id().clone();
+@@ -1074,7 +1155,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         }
+ 
+         let active = self.active_window_id.clone();
+-        for (tile, tile_pos) in self.tiles_with_render_positions() {
++        for (tile, tile_pos) in self.visible_tiles_with_render_positions() {
+             // For the active tile, draw the focus ring.
+             let focus_ring = focus_ring && Some(tile.window().id()) == active.as_ref();
+ 
+@@ -1086,6 +1167,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
+     }
+ 
+     pub fn interactive_resize_begin(&mut self, window: W::Id, edges: ResizeEdge) -> bool {
++        if self.is_hidden(&window) {
++            return false;
++        }
++
+         if self.interactive_resize.is_some() {
+             return false;
+         }
+@@ -1163,11 +1248,12 @@ impl<W: LayoutElement> FloatingSpace<W> {
+ 
+     pub fn refresh(&mut self, is_active: bool, is_focused: bool) {
+         let active = self.active_window_id.clone();
+-        for tile in &mut self.tiles {
++        for (tile, data) in zip(&mut self.tiles, &self.data) {
+             let win = tile.window_mut();
+ 
+             win.set_active_in_column(true);
+             win.set_floating(true);
++            win.set_hidden(data.hidden);
+ 
+             let mut is_active = is_active && Some(win.id()) == active.as_ref();
+             if self.options.deactivate_unfocused_windows {
+@@ -1373,10 +1459,14 @@ impl<W: LayoutElement> FloatingSpace<W> {
+         }
+ 
+         if let Some(id) = &self.active_window_id {
+-            assert!(!self.tiles.is_empty());
+             assert!(self.contains(id), "active window must be present in tiles");
++            assert!(!self.is_hidden(id), "active window must not be hidden");
+         } else {
+-            assert!(self.tiles.is_empty());
++            assert!(!self.has_visible(), "a visible window must be active");
++        }
++
++        if let Some(resize) = &self.interactive_resize {
++            assert!(!self.is_hidden(&resize.window));
+         }
+ 
+         if let Some(resize) = &self.interactive_resize {
+diff --git a/src/layout/mod.rs b/src/layout/mod.rs
+index 5c4dd639..c5fa2348 100644
+--- a/src/layout/mod.rs
++++ b/src/layout/mod.rs
+@@ -241,6 +241,8 @@ pub trait LayoutElement {
+     fn set_activated(&mut self, active: bool);
+     fn set_active_in_column(&mut self, active: bool);
+     fn set_floating(&mut self, floating: bool);
++    /// Tells the window whether the layout is hiding it.
++    fn set_hidden(&mut self, _hidden: bool) {}
+     fn set_bounds(&self, bounds: Size<i32, Logical>);
+     fn is_ignoring_opacity_window_rule(&self) -> bool;
+ 
+@@ -3192,6 +3194,35 @@ impl<W: LayoutElement> Layout<W> {
+         workspace.toggle_window_floating(window);
+     }
+ 
++    /// Hides or shows a window; `None` is the focused one. A hidden window keeps its workspace
++    /// but isn't drawn and can't be focused until it is shown or activated.
++    pub fn set_window_hidden(&mut self, window: Option<&W::Id>, hidden: bool) {
++        if let Some(InteractiveMoveState::Moving(move_)) = &self.interactive_move {
++            if window.is_none() || window == Some(move_.tile.window().id()) {
++                return;
++            }
++        }
++
++        let window = match window {
++            Some(window) => window.clone(),
++            None => {
++                let Some(window) = self.focus() else {
++                    return;
++                };
++                window.id().clone()
++            }
++        };
++
++        if let Some(workspace) = self.workspaces_mut().find(|ws| ws.has_window(&window)) {
++            workspace.set_window_hidden(&window, hidden);
++        }
++    }
++
++    pub fn is_window_hidden(&self, window: &W::Id) -> bool {
++        self.workspaces()
++            .any(|(_, _, ws)| ws.is_window_hidden(window))
++    }
++
+     pub fn set_window_floating(&mut self, window: Option<&W::Id>, floating: bool) {
+         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+             if window.is_none() || window == Some(move_.tile.window().id()) {
+diff --git a/src/layout/tests.rs b/src/layout/tests.rs
+index 31265dd9..a7155216 100644
+--- a/src/layout/tests.rs
++++ b/src/layout/tests.rs
+@@ -622,6 +622,11 @@ enum Op {
+         id: Option<usize>,
+         floating: bool,
+     },
++    SetWindowHidden {
++        #[proptest(strategy = "proptest::option::of(1..=5usize)")]
++        id: Option<usize>,
++        hidden: bool,
++    },
+     FocusFloating,
+     FocusTiling,
+     SwitchFocusFloatingTiling,
+@@ -1351,6 +1356,10 @@ impl Op {
+                 let id = id.filter(|id| layout.has_window(id));
+                 layout.toggle_window_floating(id.as_ref());
+             }
++            Op::SetWindowHidden { id, hidden } => {
++                let id = id.filter(|id| layout.has_window(id));
++                layout.set_window_hidden(id.as_ref(), hidden);
++            }
+             Op::SetWindowFloating { id, floating } => {
+                 let id = id.filter(|id| layout.has_window(id));
+                 layout.set_window_floating(id.as_ref(), floating);
+@@ -3048,6 +3057,52 @@ fn set_width_fixed_negative() {
+     check_ops(ops);
+ }
+ 
++#[test]
++fn hidden_window_is_kept_but_not_focused() {
++    let ops = [
++        Op::AddOutput(1),
++        Op::AddWindow {
++            params: TestWindowParams::new(1),
++        },
++        Op::AddWindow {
++            params: TestWindowParams::new(2),
++        },
++        Op::SetWindowHidden {
++            id: None,
++            hidden: true,
++        },
++    ];
++    let mut layout = check_ops(ops);
++
++    // The tiled window was floated and hidden; focus went to the other one.
++    assert!(layout.has_window(&2));
++    assert!(layout.is_window_hidden(&2));
++    assert_eq!(layout.focus().map(|win| *win.id()), Some(1));
++
++    // Hiding the last visible window leaves nothing focused, and the workspace stays.
++    layout.set_window_hidden(Some(&1), true);
++    layout.verify_invariants();
++    assert!(layout.focus().is_none());
++    assert!(layout.has_window(&1));
++
++    // Showing doesn't focus by itself when something else could be; activating shows.
++    layout.set_window_hidden(Some(&1), false);
++    layout.verify_invariants();
++    assert!(!layout.is_window_hidden(&1));
++    assert_eq!(layout.focus().map(|win| *win.id()), Some(1));
++
++    layout.activate_window(&2);
++    layout.verify_invariants();
++    assert!(!layout.is_window_hidden(&2));
++    assert_eq!(layout.focus().map(|win| *win.id()), Some(2));
++
++    // Moving to tiling shows it too.
++    layout.set_window_hidden(Some(&2), true);
++    layout.set_window_floating(Some(&2), false);
++    layout.verify_invariants();
++    assert!(!layout.is_window_hidden(&2));
++}
++
+ #[test]
+ fn set_height_fixed_negative() {
+     let ops = [
+diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
+index 49548a83..47af88d0 100644
+--- a/src/layout/workspace.rs
++++ b/src/layout/workspace.rs
+@@ -642,7 +642,9 @@ impl<W: LayoutElement> Workspace<W> {
+                 }
+             }
+             WorkspaceAddWindowTarget::NextTo(next_to) => {
+-                let activate = activate.map_smart(|| self.active_window().unwrap().id() == next_to);
++                // There is no active window when every window here is hidden.
++                let activate = activate
++                    .map_smart(|| self.active_window().is_some_and(|win| win.id() == next_to));
+ 
+                 let floating_has_window = self.floating.has_window(next_to);
+ 
+@@ -1445,6 +1447,33 @@ impl<W: LayoutElement> Workspace<W> {
+         tile.animate_move_from(render_pos - new_render_pos);
+     }
+ 
++    pub fn is_window_hidden(&self, id: &W::Id) -> bool {
++        self.floating.is_hidden(id)
++    }
++
++    /// Hides or shows a window. Hiding a tiled window makes it floating first, since only the
++    /// floating space can keep a window without giving it a place.
++    pub fn set_window_hidden(&mut self, id: &W::Id, hidden: bool) -> bool {
++        if !self.floating.has_window(id) {
++            if !hidden || !self.scrolling.tiles().any(|tile| tile.window().id() == id) {
++                return false;
++            }
++            self.toggle_window_floating(Some(id));
++        }
++
++        if !self.floating.set_hidden(id, hidden) {
++            return false;
++        }
++
++        if hidden {
++            self.update_focus_floating_tiling_after_removing(true);
++        } else if self.scrolling.is_empty() {
++            self.floating_is_active = FloatingActive::Yes;
++        }
++
++        true
++    }
++
+     pub fn set_window_floating(&mut self, id: Option<&W::Id>, floating: bool) {
+         if id.map_or(self.floating_is_active.get(), |id| {
+             self.floating.has_window(id)
+@@ -1587,9 +1616,9 @@ impl<W: LayoutElement> Workspace<W> {
+     ) -> impl Iterator<Item = (&Tile<W>, Point<f64, Logical>, bool)> {
+         let scrolling = self.scrolling.tiles_with_render_positions();
+ 
+-        let floating = self.floating.tiles_with_render_positions();
++        let floating = self.floating.tiles_with_render_positions_and_hidden();
+         let visible = self.is_floating_visible();
+-        let floating = floating.map(move |(tile, pos)| (tile, pos, visible));
++        let floating = floating.map(move |(tile, pos, hidden)| (tile, pos, visible && !hidden));
+ 
+         floating.chain(scrolling)
+     }
+@@ -1758,7 +1787,7 @@ impl<W: LayoutElement> Workspace<W> {
+         if self.is_floating_visible() {
+             if let Some(rv) = self
+                 .floating
+-                .tiles_with_render_positions()
++                .visible_tiles_with_render_positions()
+                 .find_map(|(tile, tile_pos)| HitType::hit_tile(tile, tile_pos, pos))
+             {
+                 return Some(rv);
+diff --git a/src/window/mapped.rs b/src/window/mapped.rs
+index 3db1f66c..ffa25060 100644
+--- a/src/window/mapped.rs
++++ b/src/window/mapped.rs
+@@ -97,6 +97,9 @@ pub struct Mapped {
+     /// Whether this window is floating.
+     is_floating: bool,
+ 
++    /// Whether the layout is hiding this window.
++    is_hidden: bool,
++
+     /// Whether this window is a target of a window cast.
+     is_window_cast_target: bool,
+ 
+@@ -289,6 +292,7 @@ impl Mapped {
+             is_focused: false,
+             is_active_in_column: true,
+             is_floating: false,
++            is_hidden: false,
+             is_window_cast_target: false,
+             ignore_opacity_window_rule: false,
+             block_out_buffer: RefCell::new(SolidColorBuffer::new((0., 0.), [0., 0., 0., 1.])),
+@@ -379,6 +383,10 @@ impl Mapped {
+         self.is_floating
+     }
+ 
++    pub fn is_hidden(&self) -> bool {
++        self.is_hidden
++    }
++
+     pub fn is_window_cast_target(&self) -> bool {
+         self.is_window_cast_target
+     }
+@@ -1001,6 +1009,10 @@ impl LayoutElement for Mapped {
+         self.need_to_recompute_rules |= changed;
+     }
+ 
++    fn set_hidden(&mut self, hidden: bool) {
++        self.is_hidden = hidden;
++    }
++
+     fn set_bounds(&self, bounds: Size<i32, Logical>) {
+         self.toplevel().with_pending_state(|state| {
+             state.bounds = Some(bounds);
+-- 
+2.56.1
+

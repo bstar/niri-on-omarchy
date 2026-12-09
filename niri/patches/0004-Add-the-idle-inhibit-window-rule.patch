@@ -1,0 +1,214 @@
+From 894117a4a4f1c5609ad6d5ca7a5fcd105cc9d2ce Mon Sep 17 00:00:00 2001
+From: bstar <92905+bstar@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:17:41 -0500
+Subject: [PATCH 4/7] Add the idle-inhibit window rule
+
+idle-inhibit "always", "focus" or "fullscreen" keeps the session from
+going idle on behalf of a window that doesn't inhibit idling itself:
+while it is open, while it has the focus, or while it is fullscreen on a
+workspace that is showing. "off" undoes an earlier rule.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ docs/wiki/Configuration:-Window-Rules.md | 21 ++++++++++++++++
+ niri-config/src/appearance.rs            | 13 ++++++++++
+ niri-config/src/lib.rs                   |  1 +
+ niri-config/src/window_rule.rs           |  6 +++--
+ src/niri.rs                              | 32 +++++++++++++++++++++---
+ src/window/mod.rs                        | 10 ++++++--
+ 6 files changed, 76 insertions(+), 7 deletions(-)
+
+diff --git a/docs/wiki/Configuration:-Window-Rules.md b/docs/wiki/Configuration:-Window-Rules.md
+index 1945acf1..f90bd838 100644
+--- a/docs/wiki/Configuration:-Window-Rules.md
++++ b/docs/wiki/Configuration:-Window-Rules.md
+@@ -55,6 +55,7 @@ window-rule {
+     opacity 0.5
+     block-out-from "screencast"
+     // block-out-from "screen-capture"
++    idle-inhibit "fullscreen"
+     variable-refresh-rate true
+     default-column-display "tabbed"
+     default-floating-position x=100 y=200 relative-to="bottom-left"
+@@ -631,6 +632,26 @@ window-rule {
+ }
+ ```
+ 
++#### `idle-inhibit`
++
++Keep the session from going idle (dimming, locking, suspending) on behalf of a window that doesn't ask for it itself.
++
++- `"always"`: for as long as the window is open;
++- `"focus"`: while the window has the keyboard focus;
++- `"fullscreen"`: while the window is fullscreen on a workspace that is showing;
++- `"off"`: never, to undo an earlier rule.
++
++```kdl
++// Games don't count the gamepad as activity.
++window-rule {
++    match app-id="^steam_app_"
++
++    idle-inhibit "fullscreen"
++}
++```
++
++This has no effect on windows that inhibit idling themselves, like most video players.
++
+ #### `variable-refresh-rate`
+ 
+ <sup>Since: 0.1.9</sup>
+diff --git a/niri-config/src/appearance.rs b/niri-config/src/appearance.rs
+index a1c83271..dc2df7bc 100644
+--- a/niri-config/src/appearance.rs
++++ b/niri-config/src/appearance.rs
+@@ -622,6 +622,19 @@ pub enum BlockOutFrom {
+     ScreenCapture,
+ }
+ 
++/// When a window keeps the session from going idle.
++#[derive(knuffel::DecodeScalar, Debug, Clone, Copy, PartialEq, Eq)]
++pub enum IdleInhibit {
++    /// Never; undoes an earlier rule.
++    Off,
++    /// For as long as the window is open.
++    Always,
++    /// While the window has the keyboard focus.
++    Focus,
++    /// While the window is fullscreen on a workspace that is showing.
++    Fullscreen,
++}
++
+ #[derive(knuffel::Decode, Debug, Default, Clone, Copy, PartialEq)]
+ pub struct BorderRule {
+     #[knuffel(child)]
+diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
+index 7564abae..113cec57 100644
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -1856,6 +1856,7 @@ mod tests {
+                     clip_to_geometry: None,
+                     baba_is_float: None,
+                     block_out_from: None,
++                    idle_inhibit: None,
+                     variable_refresh_rate: None,
+                     default_column_display: Some(
+                         Tabbed,
+diff --git a/niri-config/src/window_rule.rs b/niri-config/src/window_rule.rs
+index 9aa0842c..34e81023 100644
+--- a/niri-config/src/window_rule.rs
++++ b/niri-config/src/window_rule.rs
+@@ -1,8 +1,8 @@
+ use niri_ipc::ColumnDisplay;
+ 
+ use crate::appearance::{
+-    BackgroundEffect, BackgroundEffectRule, BlockOutFrom, BorderRule, CornerRadius, ShadowRule,
+-    TabIndicatorRule,
++    BackgroundEffect, BackgroundEffectRule, BlockOutFrom, BorderRule, CornerRadius, IdleInhibit,
++    ShadowRule, TabIndicatorRule,
+ };
+ use crate::layout::DefaultPresetSize;
+ use crate::utils::{MergeWith, RegexEq};
+@@ -68,6 +68,8 @@ pub struct WindowRule {
+     #[knuffel(child, unwrap(argument))]
+     pub block_out_from: Option<BlockOutFrom>,
+     #[knuffel(child, unwrap(argument))]
++    pub idle_inhibit: Option<IdleInhibit>,
++    #[knuffel(child, unwrap(argument))]
+     pub variable_refresh_rate: Option<bool>,
+     #[knuffel(child, unwrap(argument, str))]
+     pub default_column_display: Option<ColumnDisplay>,
+diff --git a/src/niri.rs b/src/niri.rs
+index e022b6da..d9713491 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -15,8 +15,8 @@ use anyhow::{bail, ensure, Context};
+ use calloop::futures::Scheduler;
+ use niri_config::debug::PreviewRender;
+ use niri_config::{
+-    Bind, Config, FloatOrInt, Key, Modifiers, OutputName, TrackLayout, WarpMouseToFocusMode,
+-    WorkspaceReference, Xkb,
++    Bind, Config, FloatOrInt, IdleInhibit, Key, Modifiers, OutputName, TrackLayout,
++    WarpMouseToFocusMode, WorkspaceReference, Xkb,
+ };
+ use smithay::backend::allocator::Fourcc;
+ use smithay::backend::input::Keycode;
+@@ -3993,6 +3993,31 @@ impl Niri {
+         self.layout.refresh(layout_is_active);
+     }
+ 
++    /// Whether a window with the `idle-inhibit` rule is in the state the rule asks for.
++    fn is_idle_inhibited_by_window_rule(&self) -> bool {
++        let rule = |mapped: &Mapped| mapped.rules().idle_inhibit;
++
++        if self
++            .layout
++            .windows()
++            .any(|(_, mapped)| rule(mapped) == Some(IdleInhibit::Always))
++        {
++            return true;
++        }
++
++        // Only what is on screen counts for the rest: a fullscreen video on a workspace that
++        // isn't showing shouldn't keep the screen on.
++        self.layout.monitors().any(|mon| {
++            mon.active_workspace_ref()
++                .windows()
++                .any(|mapped| match rule(mapped) {
++                    Some(IdleInhibit::Focus) => mapped.is_focused(),
++                    Some(IdleInhibit::Fullscreen) => mapped.sizing_mode().is_fullscreen(),
++                    _ => false,
++                })
++        })
++    }
++
+     pub fn refresh_idle_inhibit(&mut self) {
+         let _span = tracy_client::span!("Niri::refresh_idle_inhibit");
+ 
+@@ -4003,7 +4028,8 @@ impl Niri {
+                 with_states(surface, |states| {
+                     surface_primary_scanout_output(surface, states).is_some()
+                 })
+-            });
++            })
++            || self.is_idle_inhibited_by_window_rule();
+         self.idle_notifier_state.set_is_inhibited(is_inhibited);
+     }
+ 
+diff --git a/src/window/mod.rs b/src/window/mod.rs
+index 99a9b929..f88cf047 100644
+--- a/src/window/mod.rs
++++ b/src/window/mod.rs
+@@ -3,8 +3,8 @@ use std::cmp::{max, min};
+ use niri_config::utils::MergeWith as _;
+ use niri_config::window_rule::{Match, WindowRule};
+ use niri_config::{
+-    BackgroundEffect, BlockOutFrom, BorderRule, CornerRadius, FloatingPosition, PresetSize,
+-    ResolvedPopupsRules, ShadowRule, TabIndicatorRule,
++    BackgroundEffect, BlockOutFrom, BorderRule, CornerRadius, FloatingPosition, IdleInhibit,
++    PresetSize, ResolvedPopupsRules, ShadowRule, TabIndicatorRule,
+ };
+ use niri_ipc::ColumnDisplay;
+ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
+@@ -114,6 +114,9 @@ pub struct ResolvedWindowRules {
+     /// Whether to block out this window from certain render targets.
+     pub block_out_from: Option<BlockOutFrom>,
+ 
++    /// When this window keeps the session from going idle.
++    pub idle_inhibit: Option<IdleInhibit>,
++
+     /// Whether to enable VRR on this window's primary output if it is on-demand.
+     pub variable_refresh_rate: Option<bool>,
+ 
+@@ -300,6 +303,9 @@ impl ResolvedWindowRules {
+                 if let Some(x) = rule.block_out_from {
+                     resolved.block_out_from = Some(x);
+                 }
++                if let Some(x) = rule.idle_inhibit {
++                    resolved.idle_inhibit = Some(x);
++                }
+                 if let Some(x) = rule.variable_refresh_rate {
+                     resolved.variable_refresh_rate = Some(x);
+                 }
+-- 
+2.56.1
+

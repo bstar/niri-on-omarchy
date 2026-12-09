@@ -1,0 +1,719 @@
+From dae63db47c8ff9660279509c720f22c7cd8d7216 Mon Sep 17 00:00:00 2001
+From: bstar <92905+bstar@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:17:41 -0500
+Subject: [PATCH 5/7] Add the hyprland-focus-grab-v1 protocol
+
+A client whitelists some of its surfaces. While the grab is active one of
+them has the keyboard focus, and a click or a touch anywhere else ends
+the grab, tells the client and goes no further. Quickshell's
+HyprlandFocusGrab uses it to close popups on a click outside.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ resources/hyprland-focus-grab-v1.xml | 128 +++++++++++
+ src/handlers/mod.rs                  |  16 +-
+ src/input/mod.rs                     |  28 +++
+ src/niri.rs                          |  30 ++-
+ src/protocols/hyprland_focus_grab.rs | 311 +++++++++++++++++++++++++++
+ src/protocols/mod.rs                 |   1 +
+ src/protocols/raw.rs                 |  26 +++
+ 7 files changed, 537 insertions(+), 3 deletions(-)
+ create mode 100644 resources/hyprland-focus-grab-v1.xml
+ create mode 100644 src/protocols/hyprland_focus_grab.rs
+
+diff --git a/resources/hyprland-focus-grab-v1.xml b/resources/hyprland-focus-grab-v1.xml
+new file mode 100644
+index 00000000..3b3cd344
+--- /dev/null
++++ b/resources/hyprland-focus-grab-v1.xml
+@@ -0,0 +1,128 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="hyprland_focus_grab_v1">
++  <copyright>
++    Copyright © 2024 outfoxxed
++    All rights reserved.
++
++    Redistribution and use in source and binary forms, with or without
++    modification, are permitted provided that the following conditions are met:
++
++    1. Redistributions of source code must retain the above copyright notice, this
++       list of conditions and the following disclaimer.
++
++    2. Redistributions in binary form must reproduce the above copyright notice,
++       this list of conditions and the following disclaimer in the documentation
++       and/or other materials provided with the distribution.
++
++    3. Neither the name of the copyright holder nor the names of its
++       contributors may be used to endorse or promote products derived from
++       this software without specific prior written permission.
++
++    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++  </copyright>
++
++  <description summary="limit input focus to a set of surfaces">
++    This protocol allows clients to limit input focus to a specific set
++    of surfaces and receive a notification when the limiter is removed as
++    detailed below.
++  </description>
++
++  <interface name="hyprland_focus_grab_manager_v1" version="1">
++    <description summary="manager for focus grab objects">
++      This interface allows a client to create surface grab objects.
++    </description>
++
++    <request name="create_grab">
++      <description summary="create a focus grab object">
++        Create a surface grab object.
++      </description>
++
++      <arg name="grab" type="new_id" interface="hyprland_focus_grab_v1"/>
++    </request>
++
++    <request name="destroy" type="destructor">
++      <description summary="destroy the focus grab manager">
++        Destroy the focus grab manager.
++        This doesn't destroy existing focus grab objects.
++      </description>
++    </request>
++  </interface>
++
++  <interface name="hyprland_focus_grab_v1" version="1">
++    <description summary="input focus limiter">
++      This interface restricts input focus to a specified whitelist of
++      surfaces as long as the focus grab object exists and has at least
++      one comitted surface.
++
++      Mouse and touch events inside a whitelisted surface will be passed
++      to the surface normally, while events outside of a whitelisted surface
++      will clear the grab object. Keyboard events will be passed to the client
++      and a compositor-picked surface in the whitelist will receive a
++      wl_keyboard::enter event if a whitelisted surface is not already entered.
++
++      Upon meeting implementation-defined criteria usually meaning a mouse or
++      touch input outside of any whitelisted surfaces, the compositor will
++      clear the whitelist, rendering the grab inert and sending the cleared
++      event. The same will happen if another focus grab or similar action
++      is started at the compositor's discretion.
++    </description>
++
++    <request name="add_surface">
++      <description summary="add a surface to the focus whitelist">
++        Add a surface to the whitelist. Destroying the surface is treated the
++        same as an explicit call to remove_surface and duplicate additions are
++        ignored.
++
++        Does not take effect until commit is called.
++      </description>
++
++      <arg name="surface" type="object" interface="wl_surface"/>
++    </request>
++
++    <request name="remove_surface">
++      <description summary="remove a surface from the focus whitelist">
++        Remove a surface from the whitelist. Destroying the surface is treated
++        the same as an explicit call to this function.
++
++        If the grab was active and the removed surface was entered by the
++        keyboard, another surface will be entered on commit.
++
++        Does not take effect until commit is called.
++      </description>
++
++      <arg name="surface" type="object" interface="wl_surface"/>
++    </request>
++
++    <request name="commit">
++      <description summary="commit the focus whitelist">
++        Commit pending changes to the surface whitelist.
++
++        If the list previously had no entries and now has at least one, the grab
++        will start. If it previously had entries and now has none, the grab will
++        become inert.
++      </description>
++    </request>
++
++    <request name="destroy" type="destructor">
++      <description summary="destroy the focus grab">
++        Destroy the grab object and remove the grab if active.
++      </description>
++    </request>
++
++    <event name="cleared">
++      <description summary="the focus grab was cleared">
++        Sent when an active grab is cancelled by the compositor,
++        regardless of cause.
++      </description>
++    </event>
++  </interface>
++</protocol>
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 3532078b..92de3de6 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -81,6 +81,7 @@ use crate::protocols::foreign_toplevel::{
+     self, ForeignToplevelHandler, ForeignToplevelManagerState,
+ };
+ use crate::protocols::gamma_control::{GammaControlHandler, GammaControlManagerState};
++use crate::protocols::hyprland_focus_grab::{FocusGrabHandler, FocusGrabManagerState};
+ use crate::protocols::mutter_x11_interop::MutterX11InteropHandler;
+ use crate::protocols::output_management::{OutputManagementHandler, OutputManagementManagerState};
+ use crate::protocols::screencopy::{Screencopy, ScreencopyHandler, ScreencopyManagerState};
+@@ -92,8 +93,8 @@ use crate::protocols::virtual_pointer::{
+ use crate::utils::{output_size, send_scale_transform};
+ use crate::{
+     delegate_ext_workspace, delegate_foreign_toplevel, delegate_gamma_control,
+-    delegate_mutter_x11_interop, delegate_output_management, delegate_screencopy,
+-    delegate_virtual_pointer,
++    delegate_hyprland_focus_grab, delegate_mutter_x11_interop, delegate_output_management,
++    delegate_screencopy, delegate_virtual_pointer,
+ };
+ 
+ pub const XDG_ACTIVATION_TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+@@ -860,4 +861,15 @@ delegate_output_management!(State);
+ impl MutterX11InteropHandler for State {}
+ delegate_mutter_x11_interop!(State);
+ 
++impl FocusGrabHandler for State {
++    fn focus_grab_state(&mut self) -> &mut FocusGrabManagerState {
++        &mut self.niri.focus_grab_state
++    }
++
++    fn focus_grab_current_focus(&self) -> Option<WlSurface> {
++        self.niri.keyboard_focus.surface().cloned()
++    }
++}
++delegate_hyprland_focus_grab!(State);
++
+ delegate_single_pixel_buffer!(State);
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 90913ea0..14667e6e 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -2847,6 +2847,21 @@ impl State {
+                 };
+             }
+ 
++            // A click outside of a focus grab ends the grab and goes no further.
++            if self.niri.focus_grab_state.is_active() {
++                let under = self.niri.contents_under(pointer.current_location());
++                match under.surface {
++                    Some((surface, _)) if self.niri.focus_grab_state.accepts(&surface) => {
++                        self.niri.focus_grab_state.set_focus(&surface);
++                    }
++                    _ => {
++                        self.niri.focus_grab_state.clear();
++                        self.niri.suppressed_buttons.insert(button_code);
++                        return;
++                    }
++                }
++            }
++
+             // We received an event for the regular pointer, so show it now.
+             self.niri.pointer_visibility = PointerVisibility::Visible;
+             self.niri.tablet_cursor_location = None;
+@@ -4126,6 +4141,19 @@ impl State {
+ 
+         let mod_key = self.backend.mod_key(&self.niri.config.borrow());
+ 
++        // A touch outside of a focus grab ends the grab and goes no further.
++        if self.niri.focus_grab_state.is_active() {
++            match &under.surface {
++                Some((surface, _)) if self.niri.focus_grab_state.accepts(surface) => {
++                    self.niri.focus_grab_state.set_focus(surface);
++                }
++                _ => {
++                    self.niri.focus_grab_state.clear();
++                    return;
++                }
++            }
++        }
++
+         if self.niri.screenshot_ui.is_open() {
+             if let Some(output) = under.output.clone() {
+                 let geom = self.niri.global_space.output_geometry(&output).unwrap();
+diff --git a/src/niri.rs b/src/niri.rs
+index d9713491..064c7163 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -147,6 +147,7 @@ use crate::niri_render_elements;
+ use crate::protocols::ext_workspace::{self, ExtWorkspaceManagerState};
+ use crate::protocols::foreign_toplevel::{self, ForeignToplevelManagerState};
+ use crate::protocols::gamma_control::GammaControlManagerState;
++use crate::protocols::hyprland_focus_grab::FocusGrabManagerState;
+ use crate::protocols::mutter_x11_interop::MutterX11InteropManagerState;
+ use crate::protocols::output_management::OutputManagementManagerState;
+ use crate::protocols::screencopy::{Screencopy, ScreencopyBuffer, ScreencopyManagerState};
+@@ -311,6 +312,7 @@ pub struct Niri {
+     pub gamma_control_manager_state: GammaControlManagerState,
+     pub activation_state: XdgActivationState,
+     pub mutter_x11_interop_state: MutterX11InteropManagerState,
++    pub focus_grab_state: FocusGrabManagerState,
+ 
+     // This will not work as is outside of tests, so it is gated with #[cfg(test)] for now. In
+     // particular, shaders will need to learn about the single pixel buffer. Also, it must be
+@@ -517,6 +519,8 @@ pub enum KeyboardFocus {
+     // Layout is focused by default if there's nothing else to focus.
+     Layout { surface: Option<WlSurface> },
+     LayerShell { surface: WlSurface },
++    // A client holds a focus grab; this is the surface of its whitelist that has the keyboard.
++    FocusGrab { surface: WlSurface },
+     LockScreen { surface: Option<WlSurface> },
+     ScreenshotUi,
+     ExitConfirmDialog,
+@@ -666,6 +670,7 @@ impl KeyboardFocus {
+         match self {
+             KeyboardFocus::Layout { surface } => surface.as_ref(),
+             KeyboardFocus::LayerShell { surface } => Some(surface),
++            KeyboardFocus::FocusGrab { surface } => Some(surface),
+             KeyboardFocus::LockScreen { surface } => surface.as_ref(),
+             KeyboardFocus::ScreenshotUi => None,
+             KeyboardFocus::ExitConfirmDialog => None,
+@@ -678,6 +683,7 @@ impl KeyboardFocus {
+         match self {
+             KeyboardFocus::Layout { surface } => surface,
+             KeyboardFocus::LayerShell { surface } => Some(surface),
++            KeyboardFocus::FocusGrab { surface } => Some(surface),
+             KeyboardFocus::LockScreen { surface } => surface,
+             KeyboardFocus::ScreenshotUi => None,
+             KeyboardFocus::ExitConfirmDialog => None,
+@@ -1135,6 +1141,17 @@ impl State {
+             }
+         }
+ 
++        // A focus grab ends when its surfaces are gone, and when something that takes all of the
++        // input comes up.
++        self.niri.focus_grab_state.refresh();
++        if self.niri.exit_confirm_dialog.is_open()
++            || self.niri.is_locked()
++            || self.niri.screenshot_ui.is_open()
++            || self.niri.window_mru_ui.is_open()
++        {
++            self.niri.focus_grab_state.clear();
++        }
++
+         // Compute the current focus.
+         let focus = if self.niri.exit_confirm_dialog.is_open() {
+             KeyboardFocus::ExitConfirmDialog
+@@ -1146,6 +1163,10 @@ impl State {
+             KeyboardFocus::ScreenshotUi
+         } else if self.niri.window_mru_ui.is_open() {
+             KeyboardFocus::Mru
++        } else if let Some(surface) = self.niri.focus_grab_state.focus() {
++            KeyboardFocus::FocusGrab {
++                surface: surface.clone(),
++            }
+         } else if let Some(output) = self.niri.layout.active_output() {
+             let mon = self.niri.layout.monitor_for_output(output).unwrap();
+             let layers = layer_map_for_output(output);
+@@ -1308,7 +1329,10 @@ impl State {
+             }
+ 
+             if let Some(grab) = self.niri.popup_grab.as_mut() {
+-                if grab.has_keyboard_grab && Some(&grab.root) != focus.surface() {
++                // A popup of a surface in a focus grab keeps its own grab.
++                let in_focus_grab = matches!(focus, KeyboardFocus::FocusGrab { .. })
++                    && self.niri.focus_grab_state.accepts(&grab.root);
++                if grab.has_keyboard_grab && Some(&grab.root) != focus.surface() && !in_focus_grab {
+                     trace!(
+                         "grab root {:?} is not the new focus {:?}, ungrabbing",
+                         grab.root,
+@@ -2367,6 +2391,8 @@ impl Niri {
+ 
+         let mutter_x11_interop_state =
+             MutterX11InteropManagerState::new::<State, _>(&display_handle, move |_| true);
++        let focus_grab_state =
++            FocusGrabManagerState::new::<State, _>(&display_handle, move |_| true);
+ 
+         #[cfg(test)]
+         let single_pixel_buffer_state = SinglePixelBufferState::new::<State>(&display_handle);
+@@ -2562,6 +2588,7 @@ impl Niri {
+             gamma_control_manager_state,
+             activation_state,
+             mutter_x11_interop_state,
++            focus_grab_state,
+             #[cfg(test)]
+             single_pixel_buffer_state,
+ 
+@@ -3977,6 +4004,7 @@ impl Niri {
+         let layout_is_active = match &self.keyboard_focus {
+             KeyboardFocus::Layout { .. } => true,
+             KeyboardFocus::LayerShell { .. } => false,
++            KeyboardFocus::FocusGrab { .. } => false,
+ 
+             // Draw layout as active in these cases to reduce unnecessary window animations.
+             // There's no confusion because these are both fullscreen modes.
+diff --git a/src/protocols/hyprland_focus_grab.rs b/src/protocols/hyprland_focus_grab.rs
+new file mode 100644
+index 00000000..234601cb
+--- /dev/null
++++ b/src/protocols/hyprland_focus_grab.rs
+@@ -0,0 +1,311 @@
++//! hyprland-focus-grab-v1: a client limits input focus to a set of its surfaces, and is told when
++//! the user clicks elsewhere. Shells use it to dismiss their popups.
++
++use std::sync::Mutex;
++
++use smithay::reexports::wayland_server::backend::ClientId;
++use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
++use smithay::reexports::wayland_server::{
++    Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource,
++};
++use smithay::wayland::compositor::get_parent;
++
++use super::raw::hyprland_focus_grab::v1::server::hyprland_focus_grab_manager_v1::{
++    self, HyprlandFocusGrabManagerV1,
++};
++use super::raw::hyprland_focus_grab::v1::server::hyprland_focus_grab_v1::{
++    self, HyprlandFocusGrabV1,
++};
++
++const VERSION: u32 = 1;
++
++#[derive(Default)]
++pub struct FocusGrabManagerState {
++    active: Option<ActiveGrab>,
++}
++
++struct ActiveGrab {
++    grab: HyprlandFocusGrabV1,
++    surfaces: Vec<WlSurface>,
++    /// The surface that has the keyboard focus.
++    focus: WlSurface,
++}
++
++pub struct FocusGrabManagerGlobalData {
++    filter: Box<dyn for<'c> Fn(&'c Client) -> bool + Send + Sync>,
++}
++
++/// The whitelist of one grab object.
++#[derive(Default)]
++pub struct FocusGrabData {
++    inner: Mutex<FocusGrabSurfaces>,
++}
++
++#[derive(Default)]
++struct FocusGrabSurfaces {
++    pending: Vec<WlSurface>,
++    committed: Vec<WlSurface>,
++}
++
++pub trait FocusGrabHandler {
++    fn focus_grab_state(&mut self) -> &mut FocusGrabManagerState;
++    /// The surface that has the keyboard focus now; a grab that whitelists it leaves it there.
++    fn focus_grab_current_focus(&self) -> Option<WlSurface>;
++}
++
++impl FocusGrabManagerState {
++    pub fn new<D, F>(display: &DisplayHandle, filter: F) -> Self
++    where
++        D: GlobalDispatch<HyprlandFocusGrabManagerV1, FocusGrabManagerGlobalData>,
++        D: Dispatch<HyprlandFocusGrabManagerV1, ()>,
++        D: Dispatch<HyprlandFocusGrabV1, FocusGrabData>,
++        D: FocusGrabHandler,
++        D: 'static,
++        F: for<'c> Fn(&'c Client) -> bool + Send + Sync + 'static,
++    {
++        let global_data = FocusGrabManagerGlobalData {
++            filter: Box::new(filter),
++        };
++        display.create_global::<D, HyprlandFocusGrabManagerV1, _>(VERSION, global_data);
++
++        Self::default()
++    }
++
++    pub fn is_active(&self) -> bool {
++        self.active.is_some()
++    }
++
++    /// The whitelisted surface that `surface` is, or is a subsurface of.
++    fn whitelisted(&self, surface: &WlSurface) -> Option<&WlSurface> {
++        let active = self.active.as_ref()?;
++
++        let mut surface = surface.clone();
++        loop {
++            if let Some(found) = active.surfaces.iter().find(|s| **s == surface) {
++                return Some(found);
++            }
++            surface = get_parent(&surface)?;
++        }
++    }
++
++    /// Whether input on this surface leaves the grab in place.
++    pub fn accepts(&self, surface: &WlSurface) -> bool {
++        self.whitelisted(surface).is_some()
++    }
++
++    /// The surface that the grab keeps the keyboard focus on.
++    pub fn focus(&self) -> Option<&WlSurface> {
++        self.active.as_ref().map(|active| &active.focus)
++    }
++
++    /// Moves the keyboard focus to a whitelisted surface, such as the one that was clicked.
++    pub fn set_focus(&mut self, surface: &WlSurface) {
++        if let Some(found) = self.whitelisted(surface).cloned() {
++            if let Some(active) = &mut self.active {
++                active.focus = found;
++            }
++        }
++    }
++
++    /// Ends the active grab and tells its client.
++    pub fn clear(&mut self) {
++        let Some(active) = self.active.take() else {
++            return;
++        };
++
++        if let Some(data) = active.grab.data::<FocusGrabData>() {
++            let mut inner = data.inner.lock().unwrap();
++            inner.pending.clear();
++            inner.committed.clear();
++        }
++        active.grab.cleared();
++    }
++
++    /// Drops the surfaces that are gone; a grab that is left with none ends.
++    pub fn refresh(&mut self) {
++        let Some(active) = &mut self.active else {
++            return;
++        };
++
++        if active.surfaces.iter().all(|surface| surface.is_alive()) {
++            return;
++        }
++
++        active.surfaces.retain(|surface| surface.is_alive());
++        if let Some(data) = active.grab.data::<FocusGrabData>() {
++            let mut inner = data.inner.lock().unwrap();
++            inner.pending.retain(|surface| surface.is_alive());
++            inner.committed.retain(|surface| surface.is_alive());
++        }
++
++        match active.surfaces.first() {
++            Some(first) => {
++                if !active.focus.is_alive() {
++                    active.focus = first.clone();
++                }
++            }
++            None => self.clear(),
++        }
++    }
++
++    fn commit(&mut self, grab: &HyprlandFocusGrabV1, current_focus: Option<&WlSurface>) {
++        let Some(data) = grab.data::<FocusGrabData>() else {
++            return;
++        };
++        let surfaces = {
++            let mut inner = data.inner.lock().unwrap();
++            inner.pending.retain(|surface| surface.is_alive());
++            inner.committed = inner.pending.clone();
++            inner.committed.clone()
++        };
++
++        let is_active = self.active.as_ref().is_some_and(|a| a.grab == *grab);
++
++        let Some(first) = surfaces.first().cloned() else {
++            // A grab whose whitelist was emptied becomes inert.
++            if is_active {
++                self.clear();
++            }
++            return;
++        };
++
++        // Keep the keyboard where it is when that surface is whitelisted.
++        let previous = if is_active {
++            self.active.as_ref().map(|active| active.focus.clone())
++        } else {
++            current_focus.cloned()
++        };
++        let focus = previous
++            .filter(|surface| surfaces.contains(surface))
++            .unwrap_or(first);
++
++        if !is_active {
++            // One grab at a time: a new one ends the one before it.
++            self.clear();
++        }
++
++        self.active = Some(ActiveGrab {
++            grab: grab.clone(),
++            surfaces,
++            focus,
++        });
++    }
++
++    fn destroyed(&mut self, grab: &HyprlandFocusGrabV1) {
++        if self.active.as_ref().is_some_and(|a| a.grab == *grab) {
++            self.active = None;
++        }
++    }
++}
++
++impl<D> GlobalDispatch<HyprlandFocusGrabManagerV1, FocusGrabManagerGlobalData, D>
++    for FocusGrabManagerState
++where
++    D: GlobalDispatch<HyprlandFocusGrabManagerV1, FocusGrabManagerGlobalData>,
++    D: Dispatch<HyprlandFocusGrabManagerV1, ()>,
++    D: Dispatch<HyprlandFocusGrabV1, FocusGrabData>,
++    D: FocusGrabHandler,
++    D: 'static,
++{
++    fn bind(
++        _state: &mut D,
++        _handle: &DisplayHandle,
++        _client: &Client,
++        manager: New<HyprlandFocusGrabManagerV1>,
++        _manager_state: &FocusGrabManagerGlobalData,
++        data_init: &mut DataInit<'_, D>,
++    ) {
++        data_init.init(manager, ());
++    }
++
++    fn can_view(client: Client, global_data: &FocusGrabManagerGlobalData) -> bool {
++        (global_data.filter)(&client)
++    }
++}
++
++impl<D> Dispatch<HyprlandFocusGrabManagerV1, (), D> for FocusGrabManagerState
++where
++    D: Dispatch<HyprlandFocusGrabManagerV1, ()>,
++    D: Dispatch<HyprlandFocusGrabV1, FocusGrabData>,
++    D: FocusGrabHandler,
++    D: 'static,
++{
++    fn request(
++        _state: &mut D,
++        _client: &Client,
++        _resource: &HyprlandFocusGrabManagerV1,
++        request: <HyprlandFocusGrabManagerV1 as Resource>::Request,
++        _data: &(),
++        _dhandle: &DisplayHandle,
++        data_init: &mut DataInit<'_, D>,
++    ) {
++        match request {
++            hyprland_focus_grab_manager_v1::Request::CreateGrab { grab } => {
++                data_init.init(grab, FocusGrabData::default());
++            }
++            hyprland_focus_grab_manager_v1::Request::Destroy => (),
++        }
++    }
++}
++
++impl<D> Dispatch<HyprlandFocusGrabV1, FocusGrabData, D> for FocusGrabManagerState
++where
++    D: Dispatch<HyprlandFocusGrabV1, FocusGrabData>,
++    D: FocusGrabHandler,
++    D: 'static,
++{
++    fn request(
++        state: &mut D,
++        _client: &Client,
++        resource: &HyprlandFocusGrabV1,
++        request: <HyprlandFocusGrabV1 as Resource>::Request,
++        data: &FocusGrabData,
++        _dhandle: &DisplayHandle,
++        _data_init: &mut DataInit<'_, D>,
++    ) {
++        match request {
++            hyprland_focus_grab_v1::Request::AddSurface { surface } => {
++                let mut inner = data.inner.lock().unwrap();
++                if !inner.pending.contains(&surface) {
++                    inner.pending.push(surface);
++                }
++            }
++            hyprland_focus_grab_v1::Request::RemoveSurface { surface } => {
++                data.inner.lock().unwrap().pending.retain(|s| *s != surface);
++            }
++            hyprland_focus_grab_v1::Request::Commit => {
++                let current = state.focus_grab_current_focus();
++                state.focus_grab_state().commit(resource, current.as_ref());
++            }
++            hyprland_focus_grab_v1::Request::Destroy => {
++                state.focus_grab_state().destroyed(resource);
++            }
++        }
++    }
++
++    fn destroyed(
++        state: &mut D,
++        _client: ClientId,
++        resource: &HyprlandFocusGrabV1,
++        _data: &FocusGrabData,
++    ) {
++        state.focus_grab_state().destroyed(resource);
++    }
++}
++
++#[macro_export]
++macro_rules! delegate_hyprland_focus_grab {
++    ($(@<$( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+>)? $ty: ty) => {
++        smithay::reexports::wayland_server::delegate_global_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_focus_grab::v1::server::hyprland_focus_grab_manager_v1::HyprlandFocusGrabManagerV1: $crate::protocols::hyprland_focus_grab::FocusGrabManagerGlobalData
++        ] => $crate::protocols::hyprland_focus_grab::FocusGrabManagerState);
++
++        smithay::reexports::wayland_server::delegate_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_focus_grab::v1::server::hyprland_focus_grab_manager_v1::HyprlandFocusGrabManagerV1: ()
++        ] => $crate::protocols::hyprland_focus_grab::FocusGrabManagerState);
++
++        smithay::reexports::wayland_server::delegate_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_focus_grab::v1::server::hyprland_focus_grab_v1::HyprlandFocusGrabV1: $crate::protocols::hyprland_focus_grab::FocusGrabData
++        ] => $crate::protocols::hyprland_focus_grab::FocusGrabManagerState);
++    };
++}
+diff --git a/src/protocols/mod.rs b/src/protocols/mod.rs
+index b150cb7f..5fa56cca 100644
+--- a/src/protocols/mod.rs
++++ b/src/protocols/mod.rs
+@@ -1,6 +1,7 @@
+ pub mod ext_workspace;
+ pub mod foreign_toplevel;
+ pub mod gamma_control;
++pub mod hyprland_focus_grab;
+ pub mod mutter_x11_interop;
+ pub mod output_management;
+ pub mod screencopy;
+diff --git a/src/protocols/raw.rs b/src/protocols/raw.rs
+index fac1e4df..6db956fe 100644
+--- a/src/protocols/raw.rs
++++ b/src/protocols/raw.rs
+@@ -23,3 +23,29 @@ pub mod mutter_x11_interop {
+         }
+     }
+ }
++
++pub mod hyprland_focus_grab {
++    pub mod v1 {
++        pub use self::generated::server;
++
++        mod generated {
++            pub mod server {
++                #![allow(dead_code, non_camel_case_types, unused_unsafe, unused_variables)]
++                #![allow(non_upper_case_globals, non_snake_case, unused_imports)]
++                #![allow(missing_docs, clippy::all)]
++
++                use smithay::reexports::wayland_server;
++                use wayland_server::protocol::*;
++
++                pub mod __interfaces {
++                    use smithay::reexports::wayland_server;
++                    use wayland_server::protocol::__interfaces::*;
++                    wayland_scanner::generate_interfaces!("resources/hyprland-focus-grab-v1.xml");
++                }
++                use self::__interfaces::*;
++
++                wayland_scanner::generate_server_code!("resources/hyprland-focus-grab-v1.xml");
++            }
++        }
++    }
++}
+-- 
+2.56.1
+

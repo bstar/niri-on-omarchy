@@ -7,9 +7,12 @@ pkgdesc="A niri session next to Hyprland on Omarchy, sharing its shell, menus an
 arch=(any)
 url="https://github.com/bstar/niri-on-omarchy"
 license=(MIT)
-depends=(niri xwayland-satellite xdg-desktop-portal-gnome gnome-keyring omarchy quickshell python patch)
+depends=(niri xwayland-satellite xdg-desktop-portal-gnome gnome-keyring omarchy quickshell python lua patch)
 optdepends=('greetd: session choice on the Omarchy login screen (noa-install --login)'
-            'sddm: session choice on the older Omarchy SDDM login screen')
+            'sddm: session choice on the older Omarchy SDDM login screen'
+            'git: fetch niri for the patched build (noa-build-niri)'
+            'nix: Rust toolchain for the patched build'
+            'rust: Rust toolchain for the patched build, without nix')
 
 pkgver() {
   cd "$startdir/../.."
@@ -19,7 +22,7 @@ pkgver() {
 package() {
   local src="$startdir/../.." dest="$pkgdir/usr/share/$pkgname"
   install -d "$dest" "$pkgdir/usr/bin"
-  git -C "$src" archive --format=tar HEAD bin shims share shell login sddm docs README.md LICENSE \
+  git -C "$src" archive --format=tar HEAD bin shims hyprd niri share shell login sddm docs README.md LICENSE \
     | tar -x -C "$dest"
   for f in "$dest"/bin/noa-*; do
     ln -s "/usr/share/$pkgname/bin/${f##*/}" "$pkgdir/usr/bin/${f##*/}"

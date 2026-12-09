@@ -1,0 +1,584 @@
+From 2cb93502928ba41b15539bda9f875e5677fa57e4 Mon Sep 17 00:00:00 2001
+From: bstar <92905+bstar@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 19:17:41 -0500
+Subject: [PATCH 6/7] Add the hyprland-global-shortcuts-v1 protocol
+
+Clients register named shortcuts, and the new global-shortcut action
+(in binds and over IPC) sends a press and a release to the one it names.
+Quickshell's GlobalShortcut uses it, so a key can reach a shell without
+spawning a process.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ docs/wiki/Configuration:-Key-Bindings.md   |  17 ++
+ niri-config/src/binds.rs                   |   9 +-
+ niri-ipc/src/lib.rs                        |   8 +
+ resources/hyprland-global-shortcuts-v1.xml | 112 +++++++++++
+ src/handlers/mod.rs                        |  14 +-
+ src/input/mod.rs                           |   5 +
+ src/niri.rs                                |   5 +
+ src/protocols/hyprland_global_shortcuts.rs | 206 +++++++++++++++++++++
+ src/protocols/mod.rs                       |   1 +
+ src/protocols/raw.rs                       |  30 +++
+ 10 files changed, 403 insertions(+), 4 deletions(-)
+ create mode 100644 resources/hyprland-global-shortcuts-v1.xml
+ create mode 100644 src/protocols/hyprland_global_shortcuts.rs
+
+diff --git a/docs/wiki/Configuration:-Key-Bindings.md b/docs/wiki/Configuration:-Key-Bindings.md
+index f935315d..60b16670 100644
+--- a/docs/wiki/Configuration:-Key-Bindings.md
++++ b/docs/wiki/Configuration:-Key-Bindings.md
+@@ -417,6 +417,23 @@ binds {
+ }
+ ```
+ 
++#### `global-shortcut`
++
++Triggers a shortcut that a client registered through the `hyprland-global-shortcuts-v1` protocol, by its `app_id:id` name.
++The client gets a press and a release right away.
++Nothing happens when no client has registered the name.
++
++```kdl
++binds {
++    Mod+Space { global-shortcut "omarchy:menu.root"; }
++}
++```
++
++Give just the `id` to trigger it whichever app registered it.
++Like spawn binds, these can set `allow-when-locked=true`, for a client that is the lock screen and handles keys such as volume itself.
++
++Over IPC: `niri msg action global-shortcut omarchy:menu.root`.
++
+ ### Binds on Key Release
+ 
+ A keyboard bind with `release=true` runs when the key is released rather than when it is pressed.
+diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
+index 1598ffe9..92d7b4ce 100644
+--- a/niri-config/src/binds.rs
++++ b/niri-config/src/binds.rs
+@@ -386,6 +386,7 @@ pub enum Action {
+     UnsetWindowUrgent(u64),
+     #[knuffel(skip)]
+     LoadConfigFile(#[knuffel(argument)] Option<String>),
++    GlobalShortcut(#[knuffel(argument)] String),
+     #[knuffel(skip)]
+     MruAdvance {
+         direction: MruDirection,
+@@ -728,6 +729,7 @@ impl From<niri_ipc::Action> for Action {
+             niri_ipc::Action::SetWindowUrgent { id } => Self::SetWindowUrgent(id),
+             niri_ipc::Action::UnsetWindowUrgent { id } => Self::UnsetWindowUrgent(id),
+             niri_ipc::Action::LoadConfigFile { path } => Self::LoadConfigFile(path),
++            niri_ipc::Action::GlobalShortcut { name } => Self::GlobalShortcut(name),
+         }
+     }
+ }
+@@ -939,12 +941,15 @@ where
+             }
+             match Action::decode_node(child, ctx) {
+                 Ok(action) => {
+-                    if !matches!(action, Action::Spawn(_) | Action::SpawnSh(_)) {
++                    if !matches!(
++                        action,
++                        Action::Spawn(_) | Action::SpawnSh(_) | Action::GlobalShortcut(_)
++                    ) {
+                         if let Some(node) = allow_when_locked_node {
+                             ctx.emit_error(DecodeError::unexpected(
+                                 node,
+                                 "property",
+-                                "allow-when-locked can only be set on spawn binds",
++                                "allow-when-locked can only be set on spawn and global-shortcut binds",
+                             ));
+                         }
+                     }
+diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
+index 4fb53971..2471b9b3 100644
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -982,6 +982,14 @@ pub enum Action {
+         #[cfg_attr(feature = "clap", arg(long))]
+         path: Option<String>,
+     },
++    /// Trigger a global shortcut that a client registered.
++    ///
++    /// Clients register these through the `hyprland-global-shortcuts-v1` protocol.
++    GlobalShortcut {
++        /// Name of the shortcut: `app_id:id`, or just `id` for any app.
++        #[cfg_attr(feature = "clap", arg())]
++        name: String,
++    },
+ }
+ 
+ /// Change in window or column size.
+diff --git a/resources/hyprland-global-shortcuts-v1.xml b/resources/hyprland-global-shortcuts-v1.xml
+new file mode 100644
+index 00000000..784d887e
+--- /dev/null
++++ b/resources/hyprland-global-shortcuts-v1.xml
+@@ -0,0 +1,112 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="hyprland_global_shortcuts_v1">
++  <copyright>
++    Copyright © 2022 Vaxry
++    All rights reserved.
++
++    Redistribution and use in source and binary forms, with or without
++    modification, are permitted provided that the following conditions are met:
++
++    1. Redistributions of source code must retain the above copyright notice, this
++       list of conditions and the following disclaimer.
++
++    2. Redistributions in binary form must reproduce the above copyright notice,
++       this list of conditions and the following disclaimer in the documentation
++       and/or other materials provided with the distribution.
++
++    3. Neither the name of the copyright holder nor the names of its
++       contributors may be used to endorse or promote products derived from
++       this software without specific prior written permission.
++
++    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++  </copyright>
++
++  <description summary="registering global shortcuts">
++    This protocol allows a client to register triggerable actions,
++    meant to be global shortcuts.
++  </description>
++
++  <interface name="hyprland_global_shortcuts_manager_v1" version="1">
++    <description summary="manager to register global shortcuts">
++      This object is a manager which offers requests to create global shortcuts.
++    </description>
++
++    <request name="register_shortcut">
++      <description summary="register a shortcut">
++        Register a new global shortcut.
++
++        A global shortcut is anonymous, meaning the app does not know what key(s) trigger it.
++
++        The shortcut's keybinding shall be dealt with by the compositor.
++
++        In the case of a duplicate app_id + id combination, the already_taken protocol error is raised.
++      </description>
++      <arg name="shortcut" type="new_id" interface="hyprland_global_shortcut_v1"/>
++      <arg name="id" type="string" summary="a unique id for the shortcut"/>
++      <arg name="app_id" type="string" summary="the app_id of the application requesting the shortcut"/>
++      <arg name="description" type="string" summary="user-readable text describing what the shortcut does."/>
++      <arg name="trigger_description" type="string" summary="user-readable text describing how to trigger the shortcut for the client to render."/>
++    </request>
++
++    <request name="destroy" type="destructor">
++      <description summary="destroy the manager">
++        All objects created by the manager will still remain valid, until their
++        appropriate destroy request has been called.
++      </description>
++    </request>
++
++    <enum name="error">
++      <entry name="already_taken" value="0"
++        summary="the app_id + id combination has already been registered."/>
++    </enum>
++  </interface>
++
++  <interface name="hyprland_global_shortcut_v1" version="1">
++    <description summary="a shortcut">
++      This object represents a single shortcut.
++    </description>
++
++    <event name="pressed">
++      <description summary="keystroke pressed">
++        The keystroke was pressed.
++
++        tv_ values hold the timestamp of the occurrence.
++      </description>
++      <arg name="tv_sec_hi" type="uint"
++           summary="high 32 bits of the seconds part of the timestamp"/>
++      <arg name="tv_sec_lo" type="uint"
++           summary="low 32 bits of the seconds part of the timestamp"/>
++      <arg name="tv_nsec" type="uint"
++           summary="nanoseconds part of the timestamp"/>
++    </event>
++
++    <event name="released">
++      <description summary="keystroke released">
++        The keystroke was released.
++
++        tv_ values hold the timestamp of the occurrence.
++      </description>
++      <arg name="tv_sec_hi" type="uint"
++           summary="high 32 bits of the seconds part of the timestamp"/>
++      <arg name="tv_sec_lo" type="uint"
++           summary="low 32 bits of the seconds part of the timestamp"/>
++      <arg name="tv_nsec" type="uint"
++           summary="nanoseconds part of the timestamp"/>
++    </event>
++
++    <request name="destroy" type="destructor">
++      <description summary="delete this object, used or not">
++        Destroys the shortcut. Can be sent at any time by the client.
++      </description>
++    </request>
++  </interface>
++</protocol>
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 92de3de6..bb22784b 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -82,6 +82,9 @@ use crate::protocols::foreign_toplevel::{
+ };
+ use crate::protocols::gamma_control::{GammaControlHandler, GammaControlManagerState};
+ use crate::protocols::hyprland_focus_grab::{FocusGrabHandler, FocusGrabManagerState};
++use crate::protocols::hyprland_global_shortcuts::{
++    GlobalShortcutsHandler, GlobalShortcutsManagerState,
++};
+ use crate::protocols::mutter_x11_interop::MutterX11InteropHandler;
+ use crate::protocols::output_management::{OutputManagementHandler, OutputManagementManagerState};
+ use crate::protocols::screencopy::{Screencopy, ScreencopyHandler, ScreencopyManagerState};
+@@ -93,8 +96,8 @@ use crate::protocols::virtual_pointer::{
+ use crate::utils::{output_size, send_scale_transform};
+ use crate::{
+     delegate_ext_workspace, delegate_foreign_toplevel, delegate_gamma_control,
+-    delegate_hyprland_focus_grab, delegate_mutter_x11_interop, delegate_output_management,
+-    delegate_screencopy, delegate_virtual_pointer,
++    delegate_hyprland_focus_grab, delegate_hyprland_global_shortcuts, delegate_mutter_x11_interop,
++    delegate_output_management, delegate_screencopy, delegate_virtual_pointer,
+ };
+ 
+ pub const XDG_ACTIVATION_TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+@@ -872,4 +875,11 @@ impl FocusGrabHandler for State {
+ }
+ delegate_hyprland_focus_grab!(State);
+ 
++impl GlobalShortcutsHandler for State {
++    fn global_shortcuts_state(&mut self) -> &mut GlobalShortcutsManagerState {
++        &mut self.niri.global_shortcuts_state
++    }
++}
++delegate_hyprland_global_shortcuts!(State);
++
+ delegate_single_pixel_buffer!(State);
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 14667e6e..0f17d478 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -2347,6 +2347,11 @@ impl State {
+                     watcher.load_config(path);
+                 }
+             }
++            Action::GlobalShortcut(name) => {
++                if !self.niri.global_shortcuts_state.trigger(&name) {
++                    debug!("no client has registered the global shortcut {name:?}");
++                }
++            }
+             Action::MruConfirm => {
+                 self.confirm_mru();
+             }
+diff --git a/src/niri.rs b/src/niri.rs
+index 064c7163..43b027c1 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -148,6 +148,7 @@ use crate::protocols::ext_workspace::{self, ExtWorkspaceManagerState};
+ use crate::protocols::foreign_toplevel::{self, ForeignToplevelManagerState};
+ use crate::protocols::gamma_control::GammaControlManagerState;
+ use crate::protocols::hyprland_focus_grab::FocusGrabManagerState;
++use crate::protocols::hyprland_global_shortcuts::GlobalShortcutsManagerState;
+ use crate::protocols::mutter_x11_interop::MutterX11InteropManagerState;
+ use crate::protocols::output_management::OutputManagementManagerState;
+ use crate::protocols::screencopy::{Screencopy, ScreencopyBuffer, ScreencopyManagerState};
+@@ -313,6 +314,7 @@ pub struct Niri {
+     pub activation_state: XdgActivationState,
+     pub mutter_x11_interop_state: MutterX11InteropManagerState,
+     pub focus_grab_state: FocusGrabManagerState,
++    pub global_shortcuts_state: GlobalShortcutsManagerState,
+ 
+     // This will not work as is outside of tests, so it is gated with #[cfg(test)] for now. In
+     // particular, shaders will need to learn about the single pixel buffer. Also, it must be
+@@ -2393,6 +2395,8 @@ impl Niri {
+             MutterX11InteropManagerState::new::<State, _>(&display_handle, move |_| true);
+         let focus_grab_state =
+             FocusGrabManagerState::new::<State, _>(&display_handle, move |_| true);
++        let global_shortcuts_state =
++            GlobalShortcutsManagerState::new::<State, _>(&display_handle, move |_| true);
+ 
+         #[cfg(test)]
+         let single_pixel_buffer_state = SinglePixelBufferState::new::<State>(&display_handle);
+@@ -2589,6 +2593,7 @@ impl Niri {
+             activation_state,
+             mutter_x11_interop_state,
+             focus_grab_state,
++            global_shortcuts_state,
+             #[cfg(test)]
+             single_pixel_buffer_state,
+ 
+diff --git a/src/protocols/hyprland_global_shortcuts.rs b/src/protocols/hyprland_global_shortcuts.rs
+new file mode 100644
+index 00000000..5147417d
+--- /dev/null
++++ b/src/protocols/hyprland_global_shortcuts.rs
+@@ -0,0 +1,206 @@
++//! hyprland-global-shortcuts-v1: a client registers named shortcuts, and the compositor tells it
++//! when one is triggered. Here the `global-shortcut` action triggers them.
++
++use smithay::reexports::wayland_server::backend::ClientId;
++use smithay::reexports::wayland_server::{
++    Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource,
++};
++
++use super::raw::hyprland_global_shortcuts::v1::server::hyprland_global_shortcut_v1::{
++    self, HyprlandGlobalShortcutV1,
++};
++use super::raw::hyprland_global_shortcuts::v1::server::hyprland_global_shortcuts_manager_v1::{
++    self, HyprlandGlobalShortcutsManagerV1,
++};
++use crate::utils::get_monotonic_time;
++
++const VERSION: u32 = 1;
++
++#[derive(Default)]
++pub struct GlobalShortcutsManagerState {
++    shortcuts: Vec<HyprlandGlobalShortcutV1>,
++}
++
++pub struct GlobalShortcutsManagerGlobalData {
++    filter: Box<dyn for<'c> Fn(&'c Client) -> bool + Send + Sync>,
++}
++
++pub struct GlobalShortcutData {
++    app_id: String,
++    id: String,
++}
++
++pub trait GlobalShortcutsHandler {
++    fn global_shortcuts_state(&mut self) -> &mut GlobalShortcutsManagerState;
++}
++
++impl GlobalShortcutsManagerState {
++    pub fn new<D, F>(display: &DisplayHandle, filter: F) -> Self
++    where
++        D: GlobalDispatch<HyprlandGlobalShortcutsManagerV1, GlobalShortcutsManagerGlobalData>,
++        D: Dispatch<HyprlandGlobalShortcutsManagerV1, ()>,
++        D: Dispatch<HyprlandGlobalShortcutV1, GlobalShortcutData>,
++        D: GlobalShortcutsHandler,
++        D: 'static,
++        F: for<'c> Fn(&'c Client) -> bool + Send + Sync + 'static,
++    {
++        let global_data = GlobalShortcutsManagerGlobalData {
++            filter: Box::new(filter),
++        };
++        display.create_global::<D, HyprlandGlobalShortcutsManagerV1, _>(VERSION, global_data);
++
++        Self::default()
++    }
++
++    fn is_taken(&self, app_id: &str, id: &str) -> bool {
++        self.shortcuts.iter().any(|shortcut| {
++            shortcut
++                .data::<GlobalShortcutData>()
++                .is_some_and(|data| data.app_id == app_id && data.id == id)
++        })
++    }
++
++    /// Presses and releases the shortcut named `app_id:id`, or `id` of any app.
++    ///
++    /// Returns whether a client has registered it.
++    pub fn trigger(&self, name: &str) -> bool {
++        let (app_id, id) = match name.split_once(':') {
++            Some((app_id, id)) => (Some(app_id), id),
++            None => (None, name),
++        };
++
++        let time = get_monotonic_time();
++        let secs = time.as_secs();
++        let (hi, lo, nsec) = ((secs >> 32) as u32, secs as u32, time.subsec_nanos());
++
++        let mut found = false;
++        for shortcut in &self.shortcuts {
++            let Some(data) = shortcut.data::<GlobalShortcutData>() else {
++                continue;
++            };
++            if data.id != id || app_id.is_some_and(|app_id| data.app_id != app_id) {
++                continue;
++            }
++
++            shortcut.pressed(hi, lo, nsec);
++            shortcut.released(hi, lo, nsec);
++            found = true;
++        }
++        found
++    }
++}
++
++impl<D> GlobalDispatch<HyprlandGlobalShortcutsManagerV1, GlobalShortcutsManagerGlobalData, D>
++    for GlobalShortcutsManagerState
++where
++    D: GlobalDispatch<HyprlandGlobalShortcutsManagerV1, GlobalShortcutsManagerGlobalData>,
++    D: Dispatch<HyprlandGlobalShortcutsManagerV1, ()>,
++    D: Dispatch<HyprlandGlobalShortcutV1, GlobalShortcutData>,
++    D: GlobalShortcutsHandler,
++    D: 'static,
++{
++    fn bind(
++        _state: &mut D,
++        _handle: &DisplayHandle,
++        _client: &Client,
++        manager: New<HyprlandGlobalShortcutsManagerV1>,
++        _manager_state: &GlobalShortcutsManagerGlobalData,
++        data_init: &mut DataInit<'_, D>,
++    ) {
++        data_init.init(manager, ());
++    }
++
++    fn can_view(client: Client, global_data: &GlobalShortcutsManagerGlobalData) -> bool {
++        (global_data.filter)(&client)
++    }
++}
++
++impl<D> Dispatch<HyprlandGlobalShortcutsManagerV1, (), D> for GlobalShortcutsManagerState
++where
++    D: Dispatch<HyprlandGlobalShortcutsManagerV1, ()>,
++    D: Dispatch<HyprlandGlobalShortcutV1, GlobalShortcutData>,
++    D: GlobalShortcutsHandler,
++    D: 'static,
++{
++    fn request(
++        state: &mut D,
++        _client: &Client,
++        resource: &HyprlandGlobalShortcutsManagerV1,
++        request: <HyprlandGlobalShortcutsManagerV1 as Resource>::Request,
++        _data: &(),
++        _dhandle: &DisplayHandle,
++        data_init: &mut DataInit<'_, D>,
++    ) {
++        match request {
++            hyprland_global_shortcuts_manager_v1::Request::RegisterShortcut {
++                shortcut,
++                id,
++                app_id,
++                description: _,
++                trigger_description: _,
++            } => {
++                let taken = state.global_shortcuts_state().is_taken(&app_id, &id);
++                let shortcut = data_init.init(shortcut, GlobalShortcutData { app_id, id });
++                if taken {
++                    resource.post_error(
++                        hyprland_global_shortcuts_manager_v1::Error::AlreadyTaken,
++                        "this app_id and id are already registered",
++                    );
++                    return;
++                }
++                state.global_shortcuts_state().shortcuts.push(shortcut);
++            }
++            hyprland_global_shortcuts_manager_v1::Request::Destroy => (),
++        }
++    }
++}
++
++impl<D> Dispatch<HyprlandGlobalShortcutV1, GlobalShortcutData, D> for GlobalShortcutsManagerState
++where
++    D: Dispatch<HyprlandGlobalShortcutV1, GlobalShortcutData>,
++    D: GlobalShortcutsHandler,
++    D: 'static,
++{
++    fn request(
++        _state: &mut D,
++        _client: &Client,
++        _resource: &HyprlandGlobalShortcutV1,
++        request: <HyprlandGlobalShortcutV1 as Resource>::Request,
++        _data: &GlobalShortcutData,
++        _dhandle: &DisplayHandle,
++        _data_init: &mut DataInit<'_, D>,
++    ) {
++        match request {
++            hyprland_global_shortcut_v1::Request::Destroy => (),
++        }
++    }
++
++    fn destroyed(
++        state: &mut D,
++        _client: ClientId,
++        resource: &HyprlandGlobalShortcutV1,
++        _data: &GlobalShortcutData,
++    ) {
++        state
++            .global_shortcuts_state()
++            .shortcuts
++            .retain(|shortcut| shortcut != resource);
++    }
++}
++
++#[macro_export]
++macro_rules! delegate_hyprland_global_shortcuts {
++    ($(@<$( $lt:tt $( : $clt:tt $(+ $dlt:tt )* )? ),+>)? $ty: ty) => {
++        smithay::reexports::wayland_server::delegate_global_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_global_shortcuts::v1::server::hyprland_global_shortcuts_manager_v1::HyprlandGlobalShortcutsManagerV1: $crate::protocols::hyprland_global_shortcuts::GlobalShortcutsManagerGlobalData
++        ] => $crate::protocols::hyprland_global_shortcuts::GlobalShortcutsManagerState);
++
++        smithay::reexports::wayland_server::delegate_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_global_shortcuts::v1::server::hyprland_global_shortcuts_manager_v1::HyprlandGlobalShortcutsManagerV1: ()
++        ] => $crate::protocols::hyprland_global_shortcuts::GlobalShortcutsManagerState);
++
++        smithay::reexports::wayland_server::delegate_dispatch!($(@< $( $lt $( : $clt $(+ $dlt )* )? ),+ >)? $ty: [
++            $crate::protocols::raw::hyprland_global_shortcuts::v1::server::hyprland_global_shortcut_v1::HyprlandGlobalShortcutV1: $crate::protocols::hyprland_global_shortcuts::GlobalShortcutData
++        ] => $crate::protocols::hyprland_global_shortcuts::GlobalShortcutsManagerState);
++    };
++}
+diff --git a/src/protocols/mod.rs b/src/protocols/mod.rs
+index 5fa56cca..dd06aa7a 100644
+--- a/src/protocols/mod.rs
++++ b/src/protocols/mod.rs
+@@ -2,6 +2,7 @@ pub mod ext_workspace;
+ pub mod foreign_toplevel;
+ pub mod gamma_control;
+ pub mod hyprland_focus_grab;
++pub mod hyprland_global_shortcuts;
+ pub mod mutter_x11_interop;
+ pub mod output_management;
+ pub mod screencopy;
+diff --git a/src/protocols/raw.rs b/src/protocols/raw.rs
+index 6db956fe..f6ea3ea6 100644
+--- a/src/protocols/raw.rs
++++ b/src/protocols/raw.rs
+@@ -49,3 +49,33 @@ pub mod hyprland_focus_grab {
+         }
+     }
+ }
++
++pub mod hyprland_global_shortcuts {
++    pub mod v1 {
++        pub use self::generated::server;
++
++        mod generated {
++            pub mod server {
++                #![allow(dead_code, non_camel_case_types, unused_unsafe, unused_variables)]
++                #![allow(non_upper_case_globals, non_snake_case, unused_imports)]
++                #![allow(missing_docs, clippy::all)]
++
++                use smithay::reexports::wayland_server;
++                use wayland_server::protocol::*;
++
++                pub mod __interfaces {
++                    use smithay::reexports::wayland_server;
++                    use wayland_server::protocol::__interfaces::*;
++                    wayland_scanner::generate_interfaces!(
++                        "resources/hyprland-global-shortcuts-v1.xml"
++                    );
++                }
++                use self::__interfaces::*;
++
++                wayland_scanner::generate_server_code!(
++                    "resources/hyprland-global-shortcuts-v1.xml"
++                );
++            }
++        }
++    }
++}
+-- 
+2.56.1
+

@@ -1,0 +1,58 @@
+#!/bin/bash
+
+# niri, as this project runs it. There are two sessions, chosen at the login
+# screen and named by NOA_SESSION (login/noa-login-session):
+#
+#   niri    the distribution's niri with this project's own binds (default)
+#   nirix   "NiriX": the build with this project's patches (noa-build-niri
+#           puts it in ~/.local/lib/niri-on-omarchy) when there is one that
+#           runs, with Omarchy's Hyprland config carried over by noa-hyprd
+#
+# Both start through this (noa-install points niri.service at it), and any
+# niri subcommand works: `noa-niri validate`, `noa-niri msg ...`.
+#
+#   noa-niri --which    print the niri it would run
+
+patched="${NOA_NIRI:-$HOME/.local/lib/niri-on-omarchy/niri}"
+niri=/usr/bin/niri
+if [[ ${NOA_SESSION:-niri} == nirix && -x $patched ]] && "$patched" --version >/dev/null 2>&1; then
+  niri=$patched
+fi
+if [[ ${1:-} == --which ]]; then
+  echo "$niri"
+  exit 0
+fi
+
+# A patched niri that dies as the session starts must not lock the session
+# out: if the last start through here was moments ago, this is the retry, and
+# it gets the distribution's niri.
+if [[ " $* " == *" --session "* && $niri == "$patched" ]]; then
+  stamp="${XDG_RUNTIME_DIR:-/run/user/$UID}/noa-niri.started"
+  now=$(date +%s)
+  if [[ -f $stamp ]] && (( now - $(date -r "$stamp" +%s) < 20 )); then
+    logger -t niri-on-omarchy "noa-niri: the patched niri ended within 20 seconds of starting; running /usr/bin/niri."
+    niri=/usr/bin/niri
+    rm -f "$stamp"
+  else
+    touch "$stamp"
+  fi
+fi
+
+# The config noa-hyprd wrote for the last session may use what this niri
+# doesn't have (it is written per niri, see hyprd/noa_hyprd/niriconfig.py),
+# and a config niri can't read leaves the session with niri's defaults.
+# Empty it; the daemon writes it again once the session is up.
+if [[ " $* " == *" --session "* ]]; then
+  generated="${NOA_HYPRD_KDL:-$HOME/.local/state/niri-on-omarchy/hyprland.kdl}"
+  if [[ ${NOA_SESSION:-niri} != nirix ]]; then
+    # Not NiriX: no daemon, and none of the config it generates.
+    [[ -e $generated ]] && echo "// Emptied by noa-niri: this is not a NiriX session." > "$generated"
+  elif [[ -s $generated ]]; then
+    features() { grep -o '+noa([^)]*)' <<< "$1" | head -1; }
+    if [[ $(features "$(head -1 "$generated")") != "$(features "$("$niri" --version)")" ]]; then
+      echo "// Emptied by noa-niri: written for another niri." > "$generated"
+    fi
+  fi
+fi
+
+exec "$niri" "$@"
