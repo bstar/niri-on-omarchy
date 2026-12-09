@@ -1,5 +1,33 @@
 # Roadmap
 
+## What is next
+
+The open work, in the order it is planned. Each item is also a checkbox in
+its section below.
+
+1. **Idle and night light.** Find out what locks, dims and suspends a niri
+   session today, in both sessions, then fill what is missing: swayidle and
+   wlsunset stand-ins for the niri session, and in NiriX whatever
+   `hypridle` and `hyprsunset` need from the daemon.
+2. **CI.** Run the unit tests on every push, and the nested-niri integration
+   test where a runner can show a window. A scheduled job against the
+   latest Omarchy package, so an Omarchy update that breaks the generated
+   config is noticed before a login does.
+3. **Real-hardware checks in NiriX.** Focus grab on the shell's popups and
+   the global shortcuts from real keys. These need a person at the keyboard.
+4. **Scratchpad finish.** Dim behind the scratchpad and the console; a 10
+   pixel gap between two scratchpad windows instead of 20.
+5. **NiriX on SDDM.** The greetd login screen has it; the SDDM theme doesn't.
+6. **Keeping the fork current.** A script that rebases the patch branches
+   onto a new niri release, re-exports `niri/patches` and builds, and a check
+   in `noa-doctor` for a niri newer than the patches.
+7. **A binary package of the patched niri**, built in CI from the fork, so
+   NiriX installs without a Rust toolchain.
+8. **Upstream.** Offer the shell fixes to Omarchy (overlay fallback, popup
+   dismissal, the SDDM session switcher) and the patches to niri, the small
+   ones first (release binds, the `idle-inhibit` rule). Ask the Omarchy
+   maintainers about the name.
+
 ## 0. Groundwork
 
 - [x] Put the author's `~/.config` under git, so any cross-session change is visible.
@@ -24,12 +52,14 @@
 
 ## 2. Generators
 
-- [ ] Bind translator: Omarchy Lua binds to niri KDL.
+- [x] Bind translator: Omarchy Lua binds to niri KDL (`noa-hyprd binds --kdl`,
+      section 3a).
 - [x] Theme sync hook, validated with `niri validate`.
 
 ## 3. Shell
 
-- [ ] Compositor service with Hyprland and niri backends.
+- [x] Compositor service with Hyprland and niri backends: superseded by
+      `noa-hyprd`, which gives the shell its Hyprland backend on niri.
 - [x] Port a workspace widget to it (`shell/niri/NiriWorkspaces.qml`, loaded by
       the widget only under niri).
 - [ ] Ask the Omarchy maintainers about non-Hyprland seams.
@@ -71,13 +101,18 @@ See [docs/hyprland-emulation.md](docs/hyprland-emulation.md).
 - [x] First login on the patched niri on real hardware.
 - [ ] Focus grab with the shell's popups and the global shortcuts from real
       keys, checked in NiriX.
-- [ ] `hyprctl binds`, which the shell asks for at startup.
+- [x] `hyprctl binds`, so Omarchy's keybindings menu lists the session's binds.
 - [ ] A binary package of the patched niri, so installing needs no Rust
       toolchain.
+- [ ] Dimming behind the scratchpad and console; Hyprland's gap between
+      scratchpad windows.
+- [ ] A script to rebase the patches onto a new niri release, and a
+      `noa-doctor` check for a niri newer than the patches.
+- [ ] Offer the patches to niri.
 
 ## 4. Release
 
 - [x] Installer and uninstaller (uninstall leaves Hyprland exactly as before).
 - [x] PKGBUILD.
 - [ ] CI against the latest Omarchy.
-- [ ] Ask the maintainers about the name before going public.
+- [ ] Ask the maintainers about the name (the repository is already public).
