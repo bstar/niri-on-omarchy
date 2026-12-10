@@ -41,6 +41,21 @@ user=${1:-}
 last=""
 [[ -n $user && -r /var/lib/niri-on-omarchy/last-session/$user ]] &&
   last=$(head -c 32 "/var/lib/niri-on-omarchy/last-session/$user")
-export NOA_LOGIN_DIR="$here" NOA_LAST_SESSION="$last"
+
+# X sessions to offer after the three: one KEY=Name line for each desktop file
+# in an xsessions directory, which is how another window manager gets onto
+# the login screen. noa-login-session starts x-NAME from NAME.desktop.
+xsessions=""
+if command -v Xorg >/dev/null; then
+  for file in /usr/local/share/xsessions/*.desktop /usr/share/xsessions/*.desktop; do
+    [[ -r $file ]] || continue
+    key=$(basename "$file" .desktop)
+    [[ $key =~ ^[A-Za-z0-9._-]{1,30}$ && $xsessions != *"x-$key="* ]] || continue
+    grep -q '^Exec=.' "$file" || continue
+    name=$(sed -n 's/^Name=//p' "$file" | head -n 1)
+    xsessions+="x-$key=${name:-$key}"$'\n'
+  done
+fi
+export NOA_LOGIN_DIR="$here" NOA_LAST_SESSION="$last" NOA_X_SESSIONS="$xsessions"
 
 exec bash "$run/greeter" "$@"

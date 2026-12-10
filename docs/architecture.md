@@ -14,6 +14,13 @@ Niri on Omarchy is four layers. Each has one rule about what it may touch.
   `login/noa-login-session` starts Hyprland (Omarchy's `login-session`) or
   `niri-session` and records the choice in
   `/var/lib/niri-on-omarchy/last-session/<user>`, which autologin reuses.
+  It also offers every X session with a desktop file in
+  `/usr/local/share/xsessions` or `/usr/share/xsessions` (another window
+  manager): `noa-greeter` passes their names to the patched login screen,
+  and `noa-login-session x-NAME` runs the file's `Exec` through
+  `login/noa-xsession`, which starts Xorg on the session's terminal with an
+  authority file, reads `~/.xprofile` and stops the server afterwards. One
+  that fails within ten seconds is not kept as the last session.
   `login/greetd-config` swaps the two command paths in
   `/etc/greetd/config.toml` and runs as an `ExecStartPre` drop-in, because
   `omarchy-system-login` rewrites that file whole.

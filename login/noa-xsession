@@ -1,0 +1,63 @@
+#!/bin/bash
+# Run an X session on the console greetd gave us: start an X server on this
+# virtual terminal, run the session's command on it, and stop the server when
+# the command ends. noa-login-session starts it for a session the login
+# screen found in an xsessions directory; there is no xinit to depend on.
+#
+#   noa-xsession COMMAND [ARG...]
+#
+# ~/.xprofile is read before the command, as display managers do: the place
+# for xrandr (monitor layout, scale), xset and the like.
+
+[[ $# -gt 0 ]] || { echo "usage: noa-xsession COMMAND [ARG...]" >&2; exit 2; }
+
+server=${NOA_XSERVER:-Xorg}
+runtime=${XDG_RUNTIME_DIR:-/tmp}
+
+n=0
+while [[ -e /tmp/.X$n-lock || -e /tmp/.X11-unix/X$n ]]; do n=$((n + 1)); done
+
+# Only this user's programs may connect.
+auth=$runtime/noa-xauthority
+rm -f "$auth"
+(umask 077 && : > "$auth")
+xauth -q -f "$auth" add ":$n" . "$(mcookie)" || { echo "noa-xsession: can't write $auth" >&2; exit 1; }
+
+args=(":$n" -auth "$auth" -noreset -nolisten tcp)
+# On the session's own terminal, which logind lets an unprivileged server use.
+[[ -n ${XDG_VTNR:-} ]] && args+=("vt$XDG_VTNR" -keeptty)
+# Its input stays the terminal (a background job would get /dev/null): the
+# X server checks that it was started from a console.
+"$server" "${args[@]}" ${NOA_XSERVER_ARGS:-} <&0 &
+xpid=$!
+
+for _ in $(seq 150); do
+  [[ -S /tmp/.X11-unix/X$n ]] && break
+  kill -0 "$xpid" 2>/dev/null || break
+  sleep 0.1
+done
+if [[ ! -S /tmp/.X11-unix/X$n ]] || ! kill -0 "$xpid" 2>/dev/null; then
+  echo "noa-xsession: the X server did not start; see ~/.local/share/xorg/Xorg.$n.log" >&2
+  kill "$xpid" 2>/dev/null
+  rm -f "$auth"
+  exit 1
+fi
+
+export DISPLAY=:$n XAUTHORITY=$auth XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
+PATH=$HOME/.local/bin:$PATH
+# What the session bus and systemd start (portals, notifications) belongs
+# on this display too.
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY 2>/dev/null
+
+# shellcheck disable=SC1090
+[[ -r $HOME/.xprofile ]] && . "$HOME/.xprofile"
+
+"$@"
+status=$?
+
+systemctl --user unset-environment DISPLAY XAUTHORITY 2>/dev/null
+kill "$xpid" 2>/dev/null
+wait "$xpid" 2>/dev/null
+rm -f "$auth"
+exit "$status"

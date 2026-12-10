@@ -1,6 +1,6 @@
 --- a/greeter.qml
 +++ b/greeter.qml
-@@ -13,7 +13,19 @@
+@@ -13,7 +13,23 @@
  
    readonly property string user: Quickshell.env("OMARCHY_GREETER_USER") ?? ""
    // default/splash/login-session, which autologin starts too.
@@ -8,8 +8,12 @@
 +  // niri-on-omarchy: a choice of Hyprland, niri or Niri on Omarchy, started through
 +  // noa-login-session in NOA_LOGIN_DIR, which remembers it for next time.
 +  readonly property string noaLoginDir: Quickshell.env("NOA_LOGIN_DIR") ?? ""
-+  readonly property var sessionKeys: ["hyprland", "niri", "nirix"]
-+  readonly property var sessionNames: noaLoginDir ? ["Hyprland", "niri", "Niri on Omarchy"] : []
++  // After the three, the X sessions noa-greeter found: KEY=Name lines.
++  readonly property var xSessions: (Quickshell.env("NOA_X_SESSIONS") ?? "").split("\n").filter(line => line.indexOf("=") > 0)
++  readonly property var sessionKeys: ["hyprland", "niri", "nirix"].concat(xSessions.map(line => line.slice(0, line.indexOf("="))))
++  readonly property var sessionNames: noaLoginDir
++    ? ["Hyprland", "niri", "Niri on Omarchy"].concat(xSessions.map(line => line.slice(line.indexOf("=") + 1)))
++    : []
 +  property int sessionIndex: Math.max(0, sessionKeys.indexOf(Quickshell.env("NOA_LAST_SESSION") ?? ""))
 +  readonly property string sessionName: sessionNames.length ? sessionNames[sessionIndex] : ""
 +  function nextSession() {

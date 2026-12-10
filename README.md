@@ -65,6 +65,13 @@ Pick **niri** for niri as it is, with Omarchy's look. Pick **Niri on Omarchy** f
 closest match to the Hyprland session: Omarchy's binds, window rules,
 scratchpad, and shell plugins written against Hyprland all work unchanged.
 
+Other window managers can sit on the same login screen. Every X session with
+a desktop file in `/usr/local/share/xsessions` or `/usr/share/xsessions` is
+offered after the three, under its `Name`, and started on an X server of its
+own (`xorg-server` has to be installed). These are not Omarchy sessions:
+nothing of this project or of Omarchy's shell runs in them. `~/.xprofile` is
+read first, for `xrandr` and the like.
+
 ## Requirements
 
 - Omarchy, with its Hyprland session working. Omarchy 4.6.0 or later (greetd

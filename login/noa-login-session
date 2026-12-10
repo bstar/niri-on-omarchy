@@ -6,6 +6,8 @@
 #   noa-login-session niri       niri, as the niri.desktop session runs it
 #   noa-login-session nirix      Niri on Omarchy: the patched niri with Omarchy's Hyprland
 #                                config carried over (bin/noa-niri, noa-hyprd)
+#   noa-login-session x-NAME     the X session NAME.desktop in an xsessions directory
+#                                (another window manager), on an X server of its own
 #   noa-login-session last       whichever of these this user started last
 #
 # It records the choice in /var/lib/niri-on-omarchy/last-session/<user>, which
@@ -15,11 +17,28 @@ stock=/usr/share/omarchy/default/splash/login-session
 user=$(id -un)
 state=/var/lib/niri-on-omarchy/last-session/$user
 
+# The command of an X session (x-NAME): the Exec line of its desktop file.
+xsession_exec() {
+  local dir name=${1#x-}
+  [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || return
+  for dir in /usr/local/share/xsessions /usr/share/xsessions; do
+    [[ -r $dir/$name.desktop ]] || continue
+    sed -n 's/^Exec=//p' "$dir/$name.desktop" | head -n 1
+    return
+  done
+}
+
+previous=$(head -c 32 "$state" 2>/dev/null)
 choice=${1:-last}
 if [[ $choice == last ]]; then
-  choice=$(head -c 32 "$state" 2>/dev/null)
+  choice=$previous
 fi
+xexec=""
 case $choice in
+  x-*)
+    xexec=$(xsession_exec "$choice")
+    [[ -n $xexec ]] && command -v Xorg >/dev/null || choice=hyprland
+    ;;
   niri|nirix) command -v niri-session >/dev/null || choice=hyprland ;;
   *) choice=hyprland ;;
 esac
@@ -34,5 +53,18 @@ if [[ $choice == niri || $choice == nirix ]]; then
   # systemd, where bin/noa-niri and everything niri starts read it.
   export NOA_SESSION=$choice
   exec systemd-cat --identifier=niri-session niri-session
+fi
+if [[ $choice == x-* ]]; then
+  export XDG_SESSION_DESKTOP=${choice#x-} XDG_CURRENT_DESKTOP=${choice#x-}
+  started=$SECONDS
+  # shellcheck disable=SC2086
+  systemd-cat --identifier="$choice-session" "$(dirname "$(readlink -f "$0")")/noa-xsession" $xexec
+  status=$?
+  # One that did not start must not be what autologin tries next time.
+  if ((status != 0 && SECONDS - started < 10)) && [[ -w $state ]]; then
+    [[ $previous == x-* || -z $previous ]] && previous=hyprland
+    printf '%s\n' "$previous" > "$state"
+  fi
+  exit "$status"
 fi
 exec "$stock"

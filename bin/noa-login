@@ -33,7 +33,7 @@ case "${1:-}" in
     }
     rm -rf "$dir"
     install -d -m 755 "$dir"
-    install -m 755 "$source_dir"/noa-greeter "$source_dir"/noa-login-session "$source_dir"/greetd-config "$dir"/
+    install -m 755 "$source_dir"/noa-greeter "$source_dir"/noa-login-session "$source_dir"/noa-xsession "$source_dir"/greetd-config "$dir"/
     install -m 644 "$source_dir"/greeter.patch "$dir"/
 
     install -d -m 755 "$state" "$state/last-session"
